@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-06",
+  "typecheck": "PASSED",
+  "productionBuild": "PASSED",
+  "browserTests": {
+    "passed": 60,
+    "failed": 0,
+    "existing": 45,
+    "added": 15
+  },
+  "realMapScenarios": 15,
+  "businessBackendLiveVerified": false,
+  "businessTarget": "http://127.0.0.1:8000",
+  "businessFailure": "ECONNREFUSED",
+  "handoffTunnelFailure": "ENOTFOUND",
+  "geography": "WUHAN_DEMO_V1_SIMULATION",
+  "roadsVerified": false,
+  "deepseekVerified": false
+}

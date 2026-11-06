@@ -13,14 +13,15 @@ const ops = useOps(),
   router = useRouter(),
   username = ref(""),
   password = ref(""),
-  showDemo = ref(false);
+  showDemo = ref(false),
+  wuhanDemo = ref(false);
 async function login() {
   await ops.login(username.value, password.value);
   password.value = "";
   if (ops.user) router.push(ops.isDriver ? "/driver" : "/overview");
 }
 async function demo(role: "DISPATCHER" | "DRIVER") {
-  await ops.demo(role);
+  await ops.demo(role, wuhanDemo.value ? "wuhan" : "legacy");
   router.push(role === "DRIVER" ? "/driver" : "/overview");
 }
 </script>
@@ -32,22 +33,20 @@ async function demo(role: "DISPATCHER" | "DRIVER") {
         <span>YUNCHOU</span>
       </div>
       <div class="login-story">
-        <span class="eyebrow">CITY IN MOTION. OPERATIONS IN BALANCE.</span>
-        <h1>让城市流动，<br />让异常从容。</h1>
+        <span class="eyebrow">城市配送运营系统</span>
+        <h1>运筹助手</h1>
         <p>
-          面向城市配送的 AI 异常处置与最小扰动恢复决策系统。<br />以更少的改变，恢复每一程的秩序。
+          城市配送异常处置与最小扰动恢复。<br />查看任务、上报异常并确认配送调整。
         </p>
         <div class="login-tags">
-          <span>最小扰动恢复</span><span>人机协同决策</span>
+          <span>异常上报</span><span>方案恢复与执行</span>
         </div>
       </div>
       <div class="login-scene-note">原创微缩城市场景 / 非真实地理底图</div>
     </section>
     <section class="login-form-side">
       <div class="login-form-wrap">
-        <div class="section-kicker">
-          WELCOME TO YUNCHOU <span>01 / ACCESS</span>
-        </div>
+        <div class="section-kicker">账号登录</div>
         <h2>进入工作空间</h2>
         <p>连接您的车队，继续今天的配送。</p>
         <form @submit.prevent="login">
@@ -76,10 +75,26 @@ async function demo(role: "DISPATCHER" | "DRIVER") {
           </button>
         </form>
         <div class="login-divider"><span>探索产品体验</span></div>
-        <button class="secondary full" @click="showDemo = !showDemo">
+        <button
+          class="secondary full"
+          @click="
+            wuhanDemo = false;
+            showDemo = !showDemo;
+          "
+        >
           体验独立演示空间 <ArrowUpRight :size="17" />
         </button>
+        <button
+          class="secondary full wuhan-demo-entry"
+          @click="
+            wuhanDemo = true;
+            showDemo = true;
+          "
+        >
+          武汉联调本地样例 <ArrowUpRight :size="17" />
+        </button>
         <div v-if="showDemo" class="demo-choices">
+          <b v-if="wuhanDemo">武汉模拟配送 · 本地样例</b>
           <p>此模式使用独立样例，所有指标均为演示数据，不连接后端。</p>
           <button @click="demo('DISPATCHER')">
             <ShieldCheck :size="18" /> 调度员演示

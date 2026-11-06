@@ -43,6 +43,8 @@ async function setup(page: Page, options: Options = {}) {
       url = new URL(req.url()),
       path = url.pathname.replace("/api/v1", ""),
       body = req.postDataJSON();
+    if (path.startsWith("/map/"))
+      return fail(r, 503, "MAP_UNAVAILABLE", "业务回归夹具未启用地图");
     if (path === "/auth/login")
       return r.fulfill({
         json: envelope({
@@ -114,6 +116,7 @@ async function generate(page: Page) {
   await analyze(page);
   await expect(page.getByText("当前有效分析")).toBeVisible();
   await page.getByRole("button", { name: "生成恢复候选" }).click();
+  await expect(page.getByRole("link", { name: /比较.*候选/ })).toBeVisible();
   await page.getByRole("link", { name: "恢复方案", exact: true }).click();
 }
 test("过期方案展示原因与重新分析入口，不允许批准", async ({ page }) => {

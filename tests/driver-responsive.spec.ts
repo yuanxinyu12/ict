@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./test";
 import { mkdirSync } from "node:fs";
 
 mkdirSync("screenshots/driver-responsive/after", { recursive: true });

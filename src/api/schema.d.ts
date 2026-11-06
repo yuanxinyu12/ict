@@ -292,6 +292,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conversations */
+        get: operations["conversations_api_v1_conversations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{conversation_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conversation Messages */
+        get: operations["conversation_messages_api_v1_conversations__conversation_id__messages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/incidents/{incident_id}": {
         parameters: {
             query?: never;
@@ -374,6 +408,108 @@ export interface paths {
         get: operations["vehicles_api_v1_vehicles_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Map View */
+        get: operations["map_view_api_v1_map_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/map/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Demo Map View */
+        get: operations["demo_map_view_api_v1_map_demo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/map/nodes/{node_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Map Node */
+        put: operations["map_node_api_v1_map_nodes__node_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/map/geocode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Map Geocode */
+        get: operations["map_geocode_api_v1_map_geocode_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/map/route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Map Route */
+        get: operations["map_route_api_v1_map_route_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/map/routing/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Map Refresh */
+        post: operations["map_refresh_api_v1_map_routing_refresh_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -577,6 +713,31 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** MapNodeInput */
+        MapNodeInput: {
+            /** Expected Node Version */
+            expected_node_version: number;
+            /** Longitude */
+            longitude: number;
+            /** Latitude */
+            latitude: number;
+            /**
+             * Coordinate System
+             * @constant
+             */
+            coordinate_system: "GCJ02";
+            /** Name */
+            name?: string | null;
+            /** Address */
+            address?: string | null;
+        };
+        /** MapRefreshInput */
+        MapRefreshInput: {
+            /** Expected Routing Version */
+            expected_routing_version: string;
+            /** Node Ids */
+            node_ids?: string[] | null;
+        };
         /** PlanGenerationInput */
         PlanGenerationInput: {
             /** Incident Id */
@@ -777,6 +938,16 @@ export interface components {
             route_stops: components["schemas"]["RouteStopInput"][];
             /** Routing Version */
             routing_version: string | null;
+            /**
+             * Routing Source
+             * @default null
+             */
+            routing_source: ("SIMULATION" | "BUSINESS" | "AMAP") | null;
+            /**
+             * Routing Ready
+             * @default null
+             */
+            routing_ready: boolean | null;
             /**
              * Routing Id
              * @default null
@@ -1218,8 +1389,8 @@ export interface components {
             /** Max Permutations */
             max_permutations: number;
         };
-        /** StatusOutput */
-        StatusOutput: {
+        /** ToolStatusOutput */
+        ToolStatusOutput: {
             /**
              * Object Type
              * @enum {string}
@@ -1247,13 +1418,13 @@ export interface components {
             /** Message */
             message: string;
         };
-        /** Envelope[StatusOutput] */
-        "Envelope[StatusOutput]": {
+        /** Envelope[ToolStatusOutput] */
+        "Envelope[ToolStatusOutput]": {
             /** Code */
             code: string;
             /** Message */
             message: string;
-            data: components["schemas"]["StatusOutput"] | null;
+            data: components["schemas"]["ToolStatusOutput"] | null;
             error: components["schemas"]["ErrorDetail"] | null;
             /** Request Id */
             request_id: string;
@@ -1261,33 +1432,36 @@ export interface components {
             operation_id: string | null;
             meta: components["schemas"]["Meta"];
         };
-        /** JobOutput */
-        JobOutput: {
-            /** Job Id */
-            job_id: string;
+        /** MapRoutingOutput */
+        MapRoutingOutput: {
+            /** Routing Version */
+            routing_version: string;
             /**
-             * Job Type
-             * @enum {string}
+             * Source
+             * @constant
              */
-            job_type: "CHAT" | "IMPACT_ANALYSIS" | "PLAN_GENERATION";
+            source: "AMAP";
             /**
-             * Job Status
-             * @enum {string}
+             * Coordinate System
+             * @constant
              */
-            job_status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "UNKNOWN";
+            coordinate_system: "GCJ02";
             /**
-             * Result Kind
-             * @enum {string}
+             * Routing Profile
+             * @constant
              */
-            result_kind: "CHAT" | "IMPACT_ANALYSIS" | "PLAN_GENERATION";
-            /** Result */
-            result: components["schemas"]["RunResult"] | components["schemas"]["AnalysisOutput"] | components["schemas"]["GenerationOutput"] | null;
-            error: components["schemas"]["ErrorDetail"] | null;
+            routing_profile: "DRIVING_CAR";
+            /** Node Versions */
+            node_versions: {
+                [key: string]: number;
+            };
+            /** Node Count */
+            node_count: number;
             /**
-             * Poll After Seconds
-             * @enum {integer}
+             * Published At
+             * Format: date-time
              */
-            poll_after_seconds: 2 | 5;
+            published_at: string;
         };
         /** RunResult */
         RunResult: {
@@ -1312,6 +1486,68 @@ export interface components {
             /** Evidence Refs */
             evidence_refs: string[];
         };
+        /** StatusOutput */
+        StatusOutput: {
+            /**
+             * Object Type
+             * @enum {string}
+             */
+            object_type: "INCIDENT" | "ANALYSIS" | "PLAN" | "JOB" | "OPERATION" | "REQUEST";
+            /** Object Id */
+            object_id: string;
+            /** Job Status */
+            job_status: ("QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "UNKNOWN") | null;
+            /**
+             * Result Kind
+             * @enum {string}
+             */
+            result_kind: "INCIDENT" | "RECOVERY_PLAN" | "IMPACT_ANALYSIS" | "PLAN_GENERATION" | "OPERATION" | "MAP_ROUTING" | "CHAT";
+            /** Result */
+            result: components["schemas"]["IncidentOutput"] | components["schemas"]["PlanOutput"] | components["schemas"]["AnalysisOutput"] | components["schemas"]["GenerationOutput"] | components["schemas"]["OperationOutput"] | components["schemas"]["MapRoutingOutput"] | components["schemas"]["RunResult"] | null;
+            error: components["schemas"]["ErrorDetail"] | null;
+        };
+        /** Envelope[StatusOutput] */
+        "Envelope[StatusOutput]": {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            data: components["schemas"]["StatusOutput"] | null;
+            error: components["schemas"]["ErrorDetail"] | null;
+            /** Request Id */
+            request_id: string;
+            /** Operation Id */
+            operation_id: string | null;
+            meta: components["schemas"]["Meta"];
+        };
+        /** JobOutput */
+        JobOutput: {
+            /** Job Id */
+            job_id: string;
+            /**
+             * Job Type
+             * @enum {string}
+             */
+            job_type: "CHAT" | "IMPACT_ANALYSIS" | "PLAN_GENERATION" | "MAP_ROUTING";
+            /**
+             * Job Status
+             * @enum {string}
+             */
+            job_status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "UNKNOWN";
+            /**
+             * Result Kind
+             * @enum {string}
+             */
+            result_kind: "CHAT" | "IMPACT_ANALYSIS" | "PLAN_GENERATION" | "MAP_ROUTING";
+            /** Result */
+            result: components["schemas"]["RunResult"] | components["schemas"]["AnalysisOutput"] | components["schemas"]["GenerationOutput"] | components["schemas"]["MapRoutingOutput"] | null;
+            error: components["schemas"]["ErrorDetail"] | null;
+            /**
+             * Poll After Seconds
+             * @enum {integer}
+             */
+            poll_after_seconds: 2 | 5;
+        };
         /** Envelope[JobOutput] */
         "Envelope[JobOutput]": {
             /** Code */
@@ -1319,6 +1555,87 @@ export interface components {
             /** Message */
             message: string;
             data: components["schemas"]["JobOutput"] | null;
+            error: components["schemas"]["ErrorDetail"] | null;
+            /** Request Id */
+            request_id: string;
+            /** Operation Id */
+            operation_id: string | null;
+            meta: components["schemas"]["Meta"];
+        };
+        /** ConversationListOutput */
+        ConversationListOutput: {
+            /** Items */
+            items: components["schemas"]["ConversationOutput"][];
+            /** Next Offset */
+            next_offset: number | null;
+        };
+        /** ConversationOutput */
+        ConversationOutput: {
+            /** Conversation Id */
+            conversation_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Active Turn Id */
+            active_turn_id: string | null;
+            /** Selected Order No */
+            selected_order_no: string | null;
+            /** Incident Id */
+            incident_id: string | null;
+        };
+        /** Envelope[ConversationListOutput] */
+        "Envelope[ConversationListOutput]": {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            data: components["schemas"]["ConversationListOutput"] | null;
+            error: components["schemas"]["ErrorDetail"] | null;
+            /** Request Id */
+            request_id: string;
+            /** Operation Id */
+            operation_id: string | null;
+            meta: components["schemas"]["Meta"];
+        };
+        /** ConversationMessagesOutput */
+        ConversationMessagesOutput: {
+            /** Conversation Id */
+            conversation_id: string;
+            /** Items */
+            items: components["schemas"]["ConversationTurnOutput"][];
+            /** Next Offset */
+            next_offset: number | null;
+        };
+        /** ConversationTurnOutput */
+        ConversationTurnOutput: {
+            /** Turn Id */
+            turn_id: string;
+            /** Job Id */
+            job_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "UNKNOWN";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** User Message */
+            user_message: string;
+            /** Assistant Reply */
+            assistant_reply: string | null;
+        };
+        /** Envelope[ConversationMessagesOutput] */
+        "Envelope[ConversationMessagesOutput]": {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            data: components["schemas"]["ConversationMessagesOutput"] | null;
             error: components["schemas"]["ErrorDetail"] | null;
             /** Request Id */
             request_id: string;
@@ -1355,6 +1672,408 @@ export interface components {
             /** Message */
             message: string;
             data: components["schemas"]["IncidentWorkspaceOutput"] | null;
+            error: components["schemas"]["ErrorDetail"] | null;
+            /** Request Id */
+            request_id: string;
+            /** Operation Id */
+            operation_id: string | null;
+            meta: components["schemas"]["Meta"];
+        };
+        /** MapNodeOutput */
+        MapNodeOutput: {
+            /** Node Id */
+            node_id: string;
+            /** Name */
+            name: string;
+            /** Node Type */
+            node_type: string;
+            /** Longitude */
+            longitude: number | null;
+            /** Latitude */
+            latitude: number | null;
+            /** Coordinate System */
+            coordinate_system: "GCJ02" | null;
+            /** Address */
+            address: string | null;
+            /** Source */
+            source: "DISPATCHER_CONFIRMED" | null;
+            /** Updated At */
+            updated_at: string | null;
+            /** Version */
+            version: number;
+        };
+        /** MapOutput */
+        MapOutput: {
+            /**
+             * Provider
+             * @constant
+             */
+            provider: "AMAP";
+            /**
+             * Configuration Status
+             * @enum {string}
+             */
+            configuration_status: "CONFIGURED" | "UNCONFIGURED";
+            /**
+             * Coordinate System
+             * @constant
+             */
+            coordinate_system: "GCJ02";
+            /**
+             * Clock Mode
+             * @enum {string}
+             */
+            clock_mode: "SIMULATION" | "REALTIME";
+            /**
+             * Clock Time
+             * Format: date-time
+             */
+            clock_time: string;
+            /**
+             * Routing Source
+             * @enum {string}
+             */
+            routing_source: "SIMULATION" | "BUSINESS" | "AMAP";
+            /** Routing Version */
+            routing_version: string;
+            /** Routing Ready */
+            routing_ready: boolean;
+            /** Missing Fields */
+            missing_fields: string[];
+            /** Points */
+            points: components["schemas"]["MapNodeOutput"][];
+            /** Vehicles */
+            vehicles: components["schemas"]["MapVehicleOutput"][];
+        };
+        /** MapVehicleOutput */
+        MapVehicleOutput: {
+            /** Vehicle Id */
+            vehicle_id: string;
+            /** Route Revision */
+            route_revision: number;
+            /** Location Node Id */
+            location_node_id: string;
+            /**
+             * Location Basis
+             * @constant
+             */
+            location_basis: "NODE";
+        };
+        /** Envelope[MapOutput] */
+        "Envelope[MapOutput]": {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            data: components["schemas"]["MapOutput"] | null;
+            error: components["schemas"]["ErrorDetail"] | null;
+            /** Request Id */
+            request_id: string;
+            /** Operation Id */
+            operation_id: string | null;
+            meta: components["schemas"]["Meta"];
+        };
+        /** DemoMapOutput */
+        DemoMapOutput: {
+            /**
+             * City
+             * @constant
+             */
+            city: "武汉市";
+            /**
+             * Source
+             * @constant
+             */
+            source: "SIMULATION";
+            /**
+             * Simulation
+             * @constant
+             */
+            simulation: true;
+            /**
+             * Dataset Version
+             * @constant
+             */
+            dataset_version: "WUHAN_DEMO_V1";
+            /**
+             * Coordinate System
+             * @constant
+             */
+            coordinate_system: "GCJ02";
+            /**
+             * Road Service Used
+             * @constant
+             */
+            road_service_used: false;
+            /** Center */
+            center: [
+                number,
+                number
+            ];
+            /**
+             * Clock Mode
+             * @enum {string}
+             */
+            clock_mode: "SIMULATION" | "REALTIME";
+            /**
+             * Clock Time
+             * Format: date-time
+             */
+            clock_time: string;
+            /**
+             * Calculation Routing Source
+             * @enum {string}
+             */
+            calculation_routing_source: "SIMULATION" | "BUSINESS" | "AMAP";
+            /** Calculation Routing Version */
+            calculation_routing_version: string;
+            /**
+             * Retrieved At
+             * Format: date-time
+             */
+            retrieved_at: string;
+            /** Notice */
+            notice: string;
+            /** Points */
+            points: components["schemas"]["DemoMapPoint"][];
+            /** Routes */
+            routes: components["schemas"]["DemoMapRoute"][];
+        };
+        /** DemoMapPoint */
+        DemoMapPoint: {
+            /** Node Id */
+            node_id: string;
+            /** Name */
+            name: string;
+            /** Longitude */
+            longitude: number;
+            /** Latitude */
+            latitude: number;
+            /**
+             * Source
+             * @constant
+             */
+            source: "SIMULATION";
+        };
+        /** DemoMapRoute */
+        DemoMapRoute: {
+            /** Vehicle Id */
+            vehicle_id: string;
+            /** Route Revision */
+            route_revision: number;
+            /** Plan Id */
+            plan_id: string | null;
+            /** Plan Version */
+            plan_version: number | null;
+            /**
+             * Route Kind
+             * @enum {string}
+             */
+            route_kind: "CURRENT" | "CANDIDATE_PREVIEW";
+            /** Node Sequence */
+            node_sequence: string[];
+            /**
+             * Geometry Kind
+             * @constant
+             */
+            geometry_kind: "SCHEMATIC";
+            geometry: components["schemas"]["GCJ02LineString"] | null;
+            /** Distance M */
+            distance_m: null;
+            /** Duration Seconds */
+            duration_seconds: null;
+        };
+        /** GCJ02LineString */
+        GCJ02LineString: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "LineString";
+            /** Coordinates */
+            coordinates: [
+                number,
+                number
+            ][];
+        };
+        /** Envelope[DemoMapOutput] */
+        "Envelope[DemoMapOutput]": {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            data: components["schemas"]["DemoMapOutput"] | null;
+            error: components["schemas"]["ErrorDetail"] | null;
+            /** Request Id */
+            request_id: string;
+            /** Operation Id */
+            operation_id: string | null;
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[MapNodeOutput] */
+        "Envelope[MapNodeOutput]": {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            data: components["schemas"]["MapNodeOutput"] | null;
+            error: components["schemas"]["ErrorDetail"] | null;
+            /** Request Id */
+            request_id: string;
+            /** Operation Id */
+            operation_id: string | null;
+            meta: components["schemas"]["Meta"];
+        };
+        /** GeocodeCandidate */
+        GeocodeCandidate: {
+            /** Longitude */
+            longitude: number;
+            /** Latitude */
+            latitude: number;
+            /** Formatted Address */
+            formatted_address: string | null;
+            /** Province */
+            province: string | null;
+            /** City */
+            city: string | null;
+            /** District */
+            district: string | null;
+            /** Adcode */
+            adcode: string | null;
+        };
+        /** GeocodeOutput */
+        GeocodeOutput: {
+            /**
+             * Source
+             * @constant
+             */
+            source: "AMAP";
+            /**
+             * Coordinate System
+             * @constant
+             */
+            coordinate_system: "GCJ02";
+            /** Candidates */
+            candidates: components["schemas"]["GeocodeCandidate"][];
+            /**
+             * Retrieved At
+             * Format: date-time
+             */
+            retrieved_at: string;
+        };
+        /** Envelope[GeocodeOutput] */
+        "Envelope[GeocodeOutput]": {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            data: components["schemas"]["GeocodeOutput"] | null;
+            error: components["schemas"]["ErrorDetail"] | null;
+            /** Request Id */
+            request_id: string;
+            /** Operation Id */
+            operation_id: string | null;
+            meta: components["schemas"]["Meta"];
+        };
+        /** MapRouteOutput */
+        MapRouteOutput: {
+            /** Vehicle Id */
+            vehicle_id: string;
+            /** Vehicle Version */
+            vehicle_version: number;
+            /** Route Revision */
+            route_revision: number;
+            /** Plan Id */
+            plan_id: string | null;
+            /** Plan Version */
+            plan_version: number | null;
+            /** Routing Version */
+            routing_version: string;
+            /** Node Versions */
+            node_versions: {
+                [key: string]: number;
+            };
+            /** Node Sequence */
+            node_sequence: string[];
+            /** Distance M */
+            distance_m: number;
+            /** Duration Seconds */
+            duration_seconds: number;
+            geometry: components["schemas"]["GCJ02LineString"] | null;
+            /**
+             * Source
+             * @constant
+             */
+            source: "AMAP";
+            /**
+             * Coordinate System
+             * @constant
+             */
+            coordinate_system: "GCJ02";
+            /**
+             * Geometry Standard
+             * @constant
+             */
+            geometry_standard: "GCJ02_GEOJSON_SHAPED";
+            /**
+             * Routing Profile
+             * @constant
+             */
+            routing_profile: "DRIVING_CAR";
+            /**
+             * Route Kind
+             * @enum {string}
+             */
+            route_kind: "CURRENT" | "CANDIDATE_PREVIEW";
+            /**
+             * Retrieved At
+             * Format: date-time
+             */
+            retrieved_at: string;
+            /** Cached */
+            cached: boolean;
+        };
+        /** Envelope[MapRouteOutput] */
+        "Envelope[MapRouteOutput]": {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            data: components["schemas"]["MapRouteOutput"] | null;
+            error: components["schemas"]["ErrorDetail"] | null;
+            /** Request Id */
+            request_id: string;
+            /** Operation Id */
+            operation_id: string | null;
+            meta: components["schemas"]["Meta"];
+        };
+        /** MapQueuedOutput */
+        MapQueuedOutput: {
+            /** Job Id */
+            job_id: string;
+            /**
+             * Job Type
+             * @constant
+             */
+            job_type: "MAP_ROUTING";
+            /**
+             * Job Status
+             * @constant
+             */
+            job_status: "QUEUED";
+            /**
+             * Poll After Seconds
+             * @constant
+             */
+            poll_after_seconds: 2;
+        };
+        /** Envelope[MapQueuedOutput] */
+        "Envelope[MapQueuedOutput]": {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            data: components["schemas"]["MapQueuedOutput"] | null;
             error: components["schemas"]["ErrorDetail"] | null;
             /** Request Id */
             request_id: string;
@@ -3044,7 +3763,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope[StatusOutput]"];
+                    "application/json": components["schemas"]["Envelope[ToolStatusOutput]"];
                 };
             };
             /** @description 标准错误，data为null。 */
@@ -3053,7 +3772,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope[StatusOutput]"];
+                    "application/json": components["schemas"]["Envelope[ToolStatusOutput]"];
                 };
             };
             /** @description 标准错误，data为null。 */
@@ -3062,7 +3781,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope[StatusOutput]"];
+                    "application/json": components["schemas"]["Envelope[ToolStatusOutput]"];
                 };
             };
             /** @description 标准错误，data为null。 */
@@ -3071,7 +3790,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope[StatusOutput]"];
+                    "application/json": components["schemas"]["Envelope[ToolStatusOutput]"];
                 };
             };
             /** @description 标准错误，data为null。 */
@@ -3080,7 +3799,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope[StatusOutput]"];
+                    "application/json": components["schemas"]["Envelope[ToolStatusOutput]"];
                 };
             };
             /** @description 标准错误，data为null。 */
@@ -3089,7 +3808,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope[StatusOutput]"];
+                    "application/json": components["schemas"]["Envelope[ToolStatusOutput]"];
                 };
             };
             /** @description 标准错误，data为null。 */
@@ -3098,7 +3817,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope[StatusOutput]"];
+                    "application/json": components["schemas"]["Envelope[ToolStatusOutput]"];
                 };
             };
             /** @description 标准错误，data为null。 */
@@ -3107,7 +3826,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope[StatusOutput]"];
+                    "application/json": components["schemas"]["Envelope[ToolStatusOutput]"];
                 };
             };
             /** @description 标准错误，data为null。 */
@@ -3116,7 +3835,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope[StatusOutput]"];
+                    "application/json": components["schemas"]["Envelope[ToolStatusOutput]"];
                 };
             };
             /** @description 标准错误，data为null。 */
@@ -3125,7 +3844,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope[StatusOutput]"];
+                    "application/json": components["schemas"]["Envelope[ToolStatusOutput]"];
                 };
             };
             /** @description 标准错误，data为null。 */
@@ -3134,7 +3853,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope[StatusOutput]"];
+                    "application/json": components["schemas"]["Envelope[ToolStatusOutput]"];
                 };
             };
         };
@@ -3368,6 +4087,242 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope[JobOutput]"];
+                };
+            };
+        };
+    };
+    conversations_api_v1_conversations_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                "X-Request-ID"?: string;
+                "X-Trace-ID"?: string;
+                "X-Contract-Version"?: "1.0";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功，data包含结构化业务结果。 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationListOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationListOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationListOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationListOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationListOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationListOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationListOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationListOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationListOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationListOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationListOutput]"];
+                };
+            };
+        };
+    };
+    conversation_messages_api_v1_conversations__conversation_id__messages_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                "X-Request-ID"?: string;
+                "X-Trace-ID"?: string;
+                "X-Contract-Version"?: "1.0";
+            };
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功，data包含结构化业务结果。 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationMessagesOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationMessagesOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationMessagesOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationMessagesOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationMessagesOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationMessagesOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationMessagesOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationMessagesOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationMessagesOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationMessagesOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[ConversationMessagesOutput]"];
                 };
             };
         };
@@ -3944,6 +4899,713 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope[dict[str, JsonValue]]"];
+                };
+            };
+        };
+    };
+    map_view_api_v1_map_get: {
+        parameters: {
+            query?: {
+                vehicle_id?: string | null;
+            };
+            header?: {
+                "X-Request-ID"?: string;
+                "X-Trace-ID"?: string;
+                "X-Contract-Version"?: "1.0";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功，data包含结构化业务结果。 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapOutput]"];
+                };
+            };
+        };
+    };
+    demo_map_view_api_v1_map_demo_get: {
+        parameters: {
+            query?: {
+                vehicle_id?: string | null;
+                plan_id?: string | null;
+            };
+            header?: {
+                "X-Request-ID"?: string;
+                "X-Trace-ID"?: string;
+                "X-Contract-Version"?: "1.0";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功，data包含结构化业务结果。 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[DemoMapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[DemoMapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[DemoMapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[DemoMapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[DemoMapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[DemoMapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[DemoMapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[DemoMapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[DemoMapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[DemoMapOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[DemoMapOutput]"];
+                };
+            };
+        };
+    };
+    map_node_api_v1_map_nodes__node_id__put: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Request-ID"?: string;
+                "X-Trace-ID"?: string;
+                "X-Contract-Version"?: "1.0";
+                "Idempotency-Key": string;
+            };
+            path: {
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapNodeInput"];
+            };
+        };
+        responses: {
+            /** @description 成功，data包含结构化业务结果。 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapNodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapNodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapNodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapNodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapNodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapNodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapNodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapNodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapNodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapNodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapNodeOutput]"];
+                };
+            };
+        };
+    };
+    map_geocode_api_v1_map_geocode_get: {
+        parameters: {
+            query: {
+                address: string;
+                city?: string | null;
+            };
+            header?: {
+                "X-Request-ID"?: string;
+                "X-Trace-ID"?: string;
+                "X-Contract-Version"?: "1.0";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功，data包含结构化业务结果。 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[GeocodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[GeocodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[GeocodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[GeocodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[GeocodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[GeocodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[GeocodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[GeocodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[GeocodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[GeocodeOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[GeocodeOutput]"];
+                };
+            };
+        };
+    };
+    map_route_api_v1_map_route_get: {
+        parameters: {
+            query: {
+                vehicle_id: string;
+                plan_id?: string | null;
+            };
+            header?: {
+                "X-Request-ID"?: string;
+                "X-Trace-ID"?: string;
+                "X-Contract-Version"?: "1.0";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功，data包含结构化业务结果。 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapRouteOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapRouteOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapRouteOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapRouteOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapRouteOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapRouteOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapRouteOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapRouteOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapRouteOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapRouteOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapRouteOutput]"];
+                };
+            };
+        };
+    };
+    map_refresh_api_v1_map_routing_refresh_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Request-ID"?: string;
+                "X-Trace-ID"?: string;
+                "X-Contract-Version"?: "1.0";
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapRefreshInput"];
+            };
+        };
+        responses: {
+            /** @description 持久化受理；请查询任务状态。 */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[MapQueuedOutput]"];
                 };
             };
         };

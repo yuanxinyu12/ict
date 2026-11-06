@@ -1,4 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "./test";
+import type { Page } from "@playwright/test";
 import { mockRequest, resetFixtures } from "../src/mock/transport";
 import {
   geographyIssue,
@@ -16,10 +17,12 @@ async function login(page: Page, role = "司机演示") {
 test("地理服务失败保留任务信息与列表操作，不伪造地图或驾驶路线", async ({
   page,
 }) => {
-  await page.route("**/unavailable-map-style.json", (r) => r.abort("failed"));
+  await page.route("**/_AMapService/_status", (r) =>
+    r.fulfill({ json: { configured: false } }),
+  );
   await page.goto("/tests/fixtures/map-harness.html");
   const map = page.locator(".map-view");
-  await expect(map.locator(".real-map-error")).toBeVisible({ timeout: 18000 });
+  await expect(map.locator(".amap-load-error")).toBeVisible({ timeout: 18000 });
   await expect(map.locator(".map-node-inspector")).toContainText("O001");
   await expect(page.locator(".route-network-svg")).toHaveCount(0);
   await page.getByRole("button", { name: "列表执行反馈 0" }).click();

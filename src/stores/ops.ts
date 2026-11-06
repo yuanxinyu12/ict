@@ -7,7 +7,8 @@ import {
   chatBusinessLabel,
   continuationLabel,
 } from "../lib/chat-state";
-import { mockRequest } from "../mock/transport";
+import { mockRequest, configureDemoScenario } from "../mock/transport";
+import { isMapRoutingResult } from "../lib/map-result";
 import type {
   Context,
   Incident,
@@ -39,6 +40,7 @@ type Pending = {
 export const useOps = defineStore("ops", () => {
   const user = ref<User | null>(null),
     mode = ref<"api" | "demo">("api"),
+    demoScenario = ref<"legacy" | "wuhan">("legacy"),
     context = ref<Context | null>(null),
     incidents = ref<Incident[]>([]),
     workspace = ref<WorkspaceData | null>(null);
@@ -49,7 +51,17 @@ export const useOps = defineStore("ops", () => {
     assistantOpen = ref(false),
     job = ref<Job | null>(null),
     conversationId = ref<string>(),
-    messages = ref<{ role: string; text: string }[]>([]);
+    messages = ref<
+      {
+        role: string;
+        text: string;
+        turnId?: string;
+        createdAt?: string;
+        jobId?: string;
+      }[]
+    >([]);
+  const chatHistoryIncomplete = ref(false),
+    mapRouting = ref<Schema["MapRoutingOutput"] | null>(null);
   const pending = ref<Pending | null>(null),
     pendingJob = ref(""),
     recoveryResult = ref(""),
@@ -159,6 +171,7 @@ export const useOps = defineStore("ops", () => {
     if (orderNo === chatOrderNo.value && incidentId === chatIncidentId.value)
       return;
     if (activeScope === "chat") cancelPolling();
+    chatHistoryIncomplete.value = false;
     conversationId.value = undefined;
     chatResult.value = null;
     chatGeneration.value = null;
@@ -171,6 +184,9 @@ export const useOps = defineStore("ops", () => {
   }
   function newConversation() {
     cancelPolling();
+    chatHistoryIncomplete.value = false;
+    chatJob.value = null;
+    chatGeneration.value = null;
     conversationId.value = undefined;
     chatResult.value = null;
     messages.value = [];
@@ -194,6 +210,9 @@ export const useOps = defineStore("ops", () => {
     cancelPolling("");
     epoch++;
     pendingTasks.value = [];
+    chatHistoryIncomplete.value = false;
+    mapRouting.value = null;
+    demoScenario.value = "legacy";
     chatResult.value = null;
     chatOrderNo.value = "";
     chatIncidentId.value = "";
@@ -280,8 +299,13 @@ export const useOps = defineStore("ops", () => {
         notice.value = "发现上次未结束的任务，可点击恢复查询。";
     });
   }
-  async function demo(role: "DISPATCHER" | "DRIVER") {
+  async function demo(
+    role: "DISPATCHER" | "DRIVER",
+    scenario: "legacy" | "wuhan" = "legacy",
+  ) {
     reset();
+    demoScenario.value = scenario;
+    configureDemoScenario(scenario, role);
     mode.value = "demo";
     user.value = {
       user_id: role === "DRIVER" ? "D01" : "DEMO_DISPATCHER",
@@ -529,6 +553,7 @@ export const useOps = defineStore("ops", () => {
                   messages.value.push({
                     role: "assistant",
                     text: result.reply,
+                    jobId: current,
                   });
                   seenResults.add(current);
                 }
@@ -552,6 +577,10 @@ export const useOps = defineStore("ops", () => {
                 "analysis_id" in data.result && "order_impacts" in data.result
               ))
                 throw Error("影响分析返回类型不匹配。");
+            } else if (data.result_kind === "MAP_ROUTING") {
+              if (!isMapRoutingResult(data.result))
+                throw Error("地图路由结果类型不匹配");
+              mapRouting.value = data.result as Schema["MapRoutingOutput"];
             } else throw Error("未知的任务结果类型，不能作为聊天结果处理。");
             finishTask(current);
             await refresh(controller.signal);
@@ -580,10 +609,19 @@ export const useOps = defineStore("ops", () => {
     await guard(async () => {
       if (pending.value) {
         const op = pending.value;
-        const result = await call<unknown>(
+        const result = await call<Schema["StatusOutput"]>(
           "/status?object_type=REQUEST&object_id=" + id(op.key),
         );
         recoveryResult.value = JSON.stringify(result, null, 2);
+        if (result.result_kind === "MAP_ROUTING") {
+          if (result.error || result.job_status === "FAILED")
+            throw Error(result.error?.reason || "道路路由任务失败");
+          if (result.job_status === "SUCCEEDED") {
+            if (!isMapRoutingResult(result.result))
+              throw Error("道路路由状态结果不符合契约");
+            mapRouting.value = result.result;
+          }
+        }
         notice.value = "已查询原操作，请核对结果后刷新业务数据。";
       }
       if (pendingJob.value) {
@@ -596,7 +634,7 @@ export const useOps = defineStore("ops", () => {
         ) {
           setChatContext(task.orderNo, task.incidentId);
           conversationId.value = task.conversationId;
-          notice.value = "仅恢复任务与会话引用，服务端未提供完整聊天历史。";
+          notice.value = "已恢复任务与会话引用，可从历史会话读取已保存消息。";
         }
         await poll(task.jobId, 0, task);
       }
@@ -731,6 +769,8 @@ export const useOps = defineStore("ops", () => {
     activeScope = "chat";
     if (orderNo && orderNo !== chatOrderNo.value) setChatContext(orderNo);
     await guard(async () => {
+      if (chatHistoryIncomplete.value)
+        throw Error("活动轮次尚未加载，请继续读取会话历史后再发送。");
       if (chatHasPending.value)
         throw Error("本会话仍有待确认作业，请先恢复查询，不要重复提交。");
       if (!chatOrderNo.value && !chatIncidentId.value && !isDriver.value)
@@ -748,8 +788,10 @@ export const useOps = defineStore("ops", () => {
                 : {}),
             }),
       };
-      messages.value.push({ role: "user", text: message });
+      const userMessage = { role: "user" as const, text: message, jobId: "" };
+      messages.value.push(userMessage);
       const r = await write<Schema["ChatQueuedOutput"]>("/chat", body);
+      userMessage.jobId = r.job_id;
       conversationId.value = r.conversation_id;
       await poll(r.job_id, r.poll_after_seconds, {
         jobId: r.job_id,
@@ -758,6 +800,91 @@ export const useOps = defineStore("ops", () => {
         orderNo: chatOrderNo.value,
         incidentId: chatIncidentId.value,
       });
+    });
+  }
+  function read<T>(path: string, signal?: AbortSignal) {
+    return call<T>(path, undefined, undefined, signal);
+  }
+  function restoreChatHistory(
+    meta: Schema["ConversationOutput"],
+    turns: Schema["ConversationTurnOutput"][],
+    append = false,
+  ) {
+    const local = append
+      ? messages.value.filter(
+          (m) => !m.turnId && !turns.some((t) => t.job_id === m.jobId),
+        )
+      : [];
+    conversationId.value = meta.conversation_id;
+    chatOrderNo.value = meta.selected_order_no || "";
+    chatIncidentId.value = meta.incident_id || "";
+    chatResult.value = null;
+    chatGeneration.value = null;
+    chatJob.value = null;
+    messages.value = turns
+      .slice()
+      .sort(
+        (a, b) =>
+          Date.parse(a.created_at) - Date.parse(b.created_at) ||
+          a.turn_id.localeCompare(b.turn_id),
+      )
+      .flatMap((t) => [
+        {
+          role: "user",
+          text: t.user_message,
+          turnId: t.turn_id,
+          createdAt: t.created_at,
+          jobId: t.job_id,
+        },
+        ...(t.assistant_reply === null
+          ? []
+          : [
+              {
+                role: "assistant",
+                text: t.assistant_reply,
+                turnId: t.turn_id,
+                createdAt: t.created_at,
+                jobId: t.job_id,
+              },
+            ]),
+      ]) as typeof messages.value;
+    messages.value.push(...local);
+    chatHistoryIncomplete.value =
+      !!meta.active_turn_id &&
+      !turns.some((t) => t.turn_id === meta.active_turn_id);
+    for (const t of turns) {
+      if (t.assistant_reply !== null) seenResults.add(t.job_id);
+      if (["SUCCEEDED", "FAILED"].includes(t.status)) finishTask(t.job_id);
+      if (["QUEUED", "RUNNING", "UNKNOWN"].includes(t.status))
+        addTask({
+          jobId: t.job_id,
+          scope: "chat",
+          conversationId: meta.conversation_id,
+          orderNo: chatOrderNo.value,
+          incidentId: chatIncidentId.value,
+        });
+    }
+    notice.value = "已恢复服务端会话历史；旧消息不代表当前业务状态。";
+    persist();
+  }
+  async function refreshMapRouting() {
+    await guard(async () => {
+      if (isDriver.value) throw Error("仅调度员可刷新道路数据");
+      const state = await call<Schema["MapOutput"]>("/map");
+      if (
+        state.configuration_status !== "CONFIGURED" ||
+        !state.routing_ready ||
+        context.value?.routing_ready === false
+      )
+        throw Error("道路服务尚未就绪，未发起刷新");
+      const body: Schema["MapRefreshInput"] = {
+        expected_routing_version: state.routing_version,
+      };
+      const result = await write<Schema["MapQueuedOutput"]>(
+        "/map/routing/refresh",
+        body,
+      );
+      await poll(result.job_id, result.poll_after_seconds);
     });
   }
   async function continueChat() {
@@ -823,6 +950,12 @@ export const useOps = defineStore("ops", () => {
     window.location.hash = "/login";
   });
   return {
+    read,
+    restoreChatHistory,
+    chatHistoryIncomplete,
+    refreshMapRouting,
+    mapRouting,
+    demoScenario,
     cancelPolling,
     setChatContext,
     newConversation,

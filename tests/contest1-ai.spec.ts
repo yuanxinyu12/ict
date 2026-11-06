@@ -1,4 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "./test";
+import type { Page } from "@playwright/test";
 import { mockRequest, resetFixtures } from "../src/mock/transport";
 import { chatBusinessLabel, continuationLabel } from "../src/lib/chat-state";
 import type { Schema } from "../src/api/types";
@@ -52,6 +53,18 @@ async function setup(
       url = new URL(req.url()),
       path = url.pathname.replace("/api/v1", ""),
       body = req.postDataJSON();
+    if (path.startsWith("/map/"))
+      return r.fulfill({
+        status: 503,
+        json: envelope(null, {
+          code: "MAP_UNAVAILABLE",
+          reason: "业务回归夹具未启用地图",
+          next_action: "NONE",
+          missing_fields: [],
+          retryable: false,
+          details: null,
+        }),
+      });
     let data: unknown;
     if (path === "/auth/login")
       data = {

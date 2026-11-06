@@ -8,10 +8,11 @@
     "build": "vue-tsc --noEmit && vite build",
     "typecheck": "vue-tsc --noEmit",
     "test": "playwright test",
-    "generate:api": "openapi-typescript \"reference/contest1-20261102/发给前端同学/后端完整接口.openapi.json\" -o src/api/schema.d.ts",
+    "generate:api": "openapi-typescript reference/backend-20261104/openapi.json -o src/api/schema.d.ts",
     "format": "prettier --write src tests vite.config.ts playwright.config.ts"
   },
   "dependencies": {
+    "@amap/amap-jsapi-loader": "^1.0.1",
     "@fontsource/dm-mono": "^5.3.0",
     "@fontsource/manrope": "^5.3.0",
     "@types/node": "^24.19.2",

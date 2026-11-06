@@ -7,6 +7,7 @@ playwright-report/
 .env
 .env.*
 !.env.example
+!.env.amap-server.example
 *.env
 .npmrc
 .pypirc
@@ -73,3 +74,7 @@ docs/github-upload-review/
 /docs/contest1-contract-check.json
 /docs/contest1-runtime-probe.json
 /docs/contest1-frontend-migration.md
+
+/docs/backend-20261104-integration.md
+
+/docs/amap-backend-requirements.md

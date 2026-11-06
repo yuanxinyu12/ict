@@ -1,3 +1,5 @@
+import wuhanFleet from "./data/wuhan-fleet-map.json" with { type: "json" };
+import { ApiError } from "../api/client";
 import type {
   Context,
   Incident,
@@ -65,6 +67,8 @@ let context: Context = {
     status: "PENDING",
   })),
   routing_version: "demo-v1",
+  routing_source: "SIMULATION",
+  routing_ready: false,
   routing_id: null,
   ruleset_version: null,
   fleet_set_version: null,
@@ -106,7 +110,12 @@ const conversations = new Map<
 >();
 const initialContext = structuredClone(context);
 const initialIncidents = structuredClone(incidents);
+let fixtureScenario: "legacy" | "wuhan" = "legacy",
+  fixtureRole: "DRIVER" | "DISPATCHER" = "DISPATCHER";
+const historyTurns = new Map<string, Schema["ConversationTurnOutput"][]>();
 export function resetFixtures() {
+  fixtureScenario = "legacy";
+  historyTurns.clear();
   context = structuredClone(initialContext);
   incidents = structuredClone(initialIncidents);
   analyses = [];
@@ -115,6 +124,124 @@ export function resetFixtures() {
   jobs.clear();
   conversations.clear();
 }
+export function configureDemoScenario(
+  scenario: "legacy" | "wuhan",
+  role: "DRIVER" | "DISPATCHER",
+) {
+  if (fixtureScenario !== scenario) {
+    resetFixtures();
+    if (scenario === "wuhan") {
+      fixtureScenario = "wuhan";
+      context.warehouse_node_id = "W";
+      context.vehicles.forEach((v) => {
+        v.location_node_id = "";
+      });
+      context.orders = [];
+      context.route_stops = [];
+      context.routing_source = "SIMULATION";
+      context.routing_ready = false;
+      for (const route of wuhanFleet.routes)
+        for (const [i, node] of route.node_sequence.slice(1).entries()) {
+          const n = context.orders.length + 1,
+            order = {
+              ...structuredClone(initialContext.orders[0]!),
+              order_no: "O" + String(n).padStart(3, "0"),
+              assigned_vehicle_id: route.vehicle_id,
+              delivery_node_id: node,
+              facts: {
+                name: wuhanFleet.points.find((p) => p.node_id === node)!.name,
+              },
+            };
+          context.orders.push(order);
+          context.route_stops.push({
+            stop_id: "S" + n,
+            vehicle_id: route.vehicle_id,
+            order_no: order.order_no,
+            sequence_no: i + 1,
+            node_id: node,
+            stop_type: "DELIVERY",
+            status: "PENDING",
+          });
+        }
+      incidents[0]!.description = "武汉本地模拟：道路拥堵，预计延误20分钟。";
+    }
+  }
+  fixtureRole = role;
+}
+function localDemoMap(path: string): Schema["DemoMapOutput"] {
+  if (fixtureScenario !== "wuhan")
+    throw new ApiError(
+      "旧业务演示未接入地图样例，请选择武汉联调本地样例",
+      404,
+      "LOCAL_MAP_NOT_ENABLED",
+    );
+  const params = new URLSearchParams(path.split("?")[1] || ""),
+    requested = params.get("vehicle_id") || "",
+    planId = params.get("plan_id") || "";
+  if (planId && !requested)
+    throw new ApiError("候选必须指定车辆", 422, "VALIDATION_ERROR");
+  const vehicleId = fixtureRole === "DRIVER" ? "V01" : requested;
+  if (fixtureRole === "DRIVER" && requested && requested !== "V01")
+    throw new ApiError("无权查看该车辆", 404, "NOT_FOUND");
+  const plan = planId ? plans.find((p) => p.plan_id === planId) : undefined;
+  if (
+    planId &&
+    (!plan ||
+      !["PENDING_APPROVAL", "APPROVED_PENDING_ACK"].includes(plan.status) ||
+      (plan.status === "PENDING_APPROVAL" &&
+        Date.parse(plan.expires_at) <= Date.now()))
+  )
+    throw new ApiError("候选已失效", 409, "PLAN_STALE");
+  const target = plan?.target_routes || context.route_stops;
+  const result = structuredClone(wuhanFleet) as Schema["DemoMapOutput"];
+  result.routes = result.routes
+    .filter((r) => !vehicleId || r.vehicle_id === vehicleId)
+    .map((r) => {
+      const sequence = [
+        "W",
+        ...target
+          .filter(
+            (s) =>
+              s.vehicle_id === r.vehicle_id &&
+              s.status !== "COMPLETED" &&
+              s.status !== "CANCELLED",
+          )
+          .slice()
+          .sort((a, b) => a.sequence_no - b.sequence_no)
+          .map((s) => s.node_id),
+      ];
+      return {
+        ...r,
+        route_revision: context.vehicles.find(
+          (v) => v.vehicle_id === r.vehicle_id,
+        )!.route_revision,
+        route_kind: plan ? "CANDIDATE_PREVIEW" : "CURRENT",
+        plan_id: plan?.plan_id || null,
+        plan_version: plan?.plan_version ?? null,
+        node_sequence: sequence,
+        geometry:
+          sequence.length > 1
+            ? {
+                type: "LineString",
+                coordinates: sequence.map((n) => {
+                  const point = result.points.find((p) => p.node_id === n);
+                  if (!point)
+                    throw new ApiError("节点缺失", 409, "DATA_INCOMPLETE");
+                  return [point.longitude, point.latitude] as [number, number];
+                }),
+              }
+            : null,
+        distance_m: null,
+        duration_seconds: null,
+      };
+    });
+  const ids = new Set(result.routes.flatMap((r) => r.node_sequence));
+  result.points = result.points.filter((p) => ids.has(p.node_id));
+  result.retrieved_at = new Date().toISOString();
+  result.notice += " 本地响应样例，不是实时API结果。";
+  return result;
+}
+
 function analysis(incident: Incident): Analysis {
   return {
     analysis_id: "ANA_DEMO_" + ++serial,
@@ -123,15 +250,17 @@ function analysis(incident: Incident): Analysis {
     snapshot_id: context.snapshot_id,
     analysis_status: "VALID",
     risk_order_count: 2,
-    order_impacts: context.orders.slice(0, 4).map((o, i) => ({
-      order_no: o.order_no,
-      original_eta: `2026-10-26T${i < 2 ? "10" : "11"}:${i < 2 ? (i === 0 ? "35" : "40") : "10"}:00+08:00`,
-      updated_eta: `2026-10-26T${i === 0 ? "10" : "11"}:${i === 0 ? "55" : i === 1 ? "00" : "10"}:00+08:00`,
-      latest_arrival: o.latest_arrival,
-      delay_minutes: i === 0 ? 10 : i === 1 ? 15 : 0,
-      risk_type: i < 2 ? "SOFT_WINDOW_LATE" : "NONE",
-      evidence_refs: ["demo_fixture"],
-    })),
+    order_impacts: context.orders
+      .filter((o) => o.assigned_vehicle_id === incident.vehicle_id)
+      .map((o, i) => ({
+        order_no: o.order_no,
+        original_eta: `2026-10-26T${i < 2 ? "10" : "11"}:${i < 2 ? (i === 0 ? "35" : "40") : "10"}:00+08:00`,
+        updated_eta: `2026-10-26T${i === 0 ? "10" : "11"}:${i === 0 ? "55" : i === 1 ? "00" : "10"}:00+08:00`,
+        latest_arrival: o.latest_arrival,
+        delay_minutes: i === 0 ? 10 : i === 1 ? 15 : 0,
+        risk_type: i < 2 ? "SOFT_WINDOW_LATE" : "NONE",
+        evidence_refs: ["demo_fixture"],
+      })),
     missing_fields: [],
   };
 }
@@ -206,7 +335,9 @@ function candidates(inc: Incident, a: Analysis): Schema["GenerationOutput"] {
     plans,
     search_scope: {
       vehicle_ids: ["V01"],
-      order_nos: orders.slice(0, 4).map((o) => o.order_no),
+      order_nos: context.orders
+        .filter((o) => o.assigned_vehicle_id === inc.vehicle_id)
+        .map((o) => o.order_no),
       budget_ms: 0,
       method: "BOUNDED_SAME_VEHICLE_RESEQUENCE",
       max_permutations: 0,
@@ -224,6 +355,53 @@ export async function mockRequest<T>(path: string, body?: unknown): Promise<T> {
     incidents.find(
       (i) => i.incident_id === (b?.incident_id || path.split("/")[2]),
     ) || incidents[0]!;
+  if (path.startsWith("/map/demo"))
+    return structuredClone(localDemoMap(path)) as T;
+  if (path === "/map")
+    return {
+      provider: "AMAP",
+      configuration_status: "UNCONFIGURED",
+      coordinate_system: "GCJ02",
+      clock_mode: "SIMULATION",
+      clock_time: clock,
+      routing_source: "SIMULATION",
+      routing_version: context.routing_version,
+      routing_ready: false,
+      missing_fields: ["AMAP_WEB_SERVICE_KEY"],
+      points: [],
+      vehicles: [],
+    } as T;
+  if (path.startsWith("/conversations")) {
+    const [pathname, query] = path.split("?"),
+      params = new URLSearchParams(query || ""),
+      offset = Number(params.get("offset") || 0),
+      limit = Number(params.get("limit") || 20);
+    if (pathname === "/conversations") {
+      const items = [...conversations.entries()].map(
+        ([conversation_id, c]) => ({
+          conversation_id,
+          created_at:
+            historyTurns.get(conversation_id)?.[0]?.created_at || clock,
+          active_turn_id:
+            historyTurns.get(conversation_id)?.at(-1)?.turn_id || null,
+          selected_order_no: c.orderNo || null,
+          incident_id: c.incidentId || null,
+        }),
+      );
+      return {
+        items: items.slice(offset, offset + limit),
+        next_offset: offset + limit < items.length ? offset + limit : null,
+      } as T;
+    }
+    const cid = decodeURIComponent(pathname!.split("/")[2]!),
+      items = historyTurns.get(cid);
+    if (!items) throw new ApiError("会话不存在", 404, "NOT_FOUND");
+    return {
+      conversation_id: cid,
+      items: items.slice(offset, offset + limit),
+      next_offset: offset + limit < items.length ? offset + limit : null,
+    } as T;
+  }
   if (path === "/ready")
     return { status: "READY", agent_mode: "local", source: "SIMULATION" } as T;
   if (path.startsWith("/delivery-context")) {
@@ -384,6 +562,19 @@ export async function mockRequest<T>(path: string, body?: unknown): Promise<T> {
       job_type = "CHAT";
       result = { conversation_id: conversation };
     }
+    if (job_type === "CHAT") {
+      const cid = (result as { conversation_id: string }).conversation_id;
+      const turns = historyTurns.get(cid) || [];
+      turns.push({
+        turn_id: "TURN_" + job_id,
+        job_id,
+        status: "SUCCEEDED",
+        created_at: new Date().toISOString(),
+        user_message: String(b?.message || ""),
+        assistant_reply: (data as Schema["RunResult"]).reply,
+      });
+      historyTurns.set(cid, turns);
+    }
     jobs.set(job_id, {
       job_id,
       job_type,
@@ -401,7 +592,7 @@ export async function mockRequest<T>(path: string, body?: unknown): Promise<T> {
       conversation_id:
         (result as { conversation_id?: string })?.conversation_id ||
         "CONV_DEMO",
-      turn_id: "TURN_DEMO",
+      turn_id: "TURN_" + job_id,
     };
   } else if (path.startsWith("/plans/")) {
     const p = plans.find((p) => p.plan_id === path.split("/")[2]);

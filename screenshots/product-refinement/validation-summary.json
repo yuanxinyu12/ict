@@ -1,0 +1,42 @@
+{
+  "date": "2026-11-06",
+  "typecheck": "PASSED",
+  "build": "PASSED",
+  "regressions": 75,
+  "finalPanelRetests": 5,
+  "realMapScenarios": 15,
+  "panels": [
+    {
+      "width": 1600,
+      "restoredWidth": true,
+      "noOverflow": true,
+      "historyRows": 1
+    },
+    {
+      "width": 1440,
+      "restoredWidth": true,
+      "noOverflow": true,
+      "historyRows": 1
+    },
+    {
+      "width": 1280,
+      "restoredWidth": true,
+      "noOverflow": true,
+      "historyRows": 1
+    },
+    {
+      "width": 768,
+      "restoredWidth": true,
+      "noOverflow": true,
+      "historyRows": 1
+    },
+    {
+      "width": 390,
+      "restoredWidth": true,
+      "noOverflow": true,
+      "historyRows": 1
+    }
+  ],
+  "newDependencies": 0,
+  "liveBusinessBackendVerified": false
+}

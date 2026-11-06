@@ -1,4 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "./test";
+import type { Page } from "@playwright/test";
 import { mockRequest, resetFixtures } from "../src/mock/transport";
 test.beforeEach(() => resetFixtures());
 import { mkdirSync } from "node:fs";
@@ -24,16 +25,16 @@ test("调度演示：总览、分析、比较、审批后必须等待司机回�
   page.on("pageerror", (e) => errors.push(e.message));
   await demo(page);
   await expect(page.getByText("DEMO · 演示数据")).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "掌握每一程。 从容应对每一次变化。" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "当前配送" })).toBeVisible();
   await page.screenshot({
     path: "screenshots/01-overview.png",
     fullPage: true,
   });
-  await page.getByRole("button", { name: "配送节点网络", exact: true }).click();
+  await page
+    .getByRole("button", { name: "配送任务与地图", exact: true })
+    .click();
   await expect(
-    page.getByRole("heading", { name: "配送节点网络" }),
+    page.getByRole("heading", { name: "配送任务与地图" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "关闭节点网络" }).click();
   await candidates(page);
@@ -92,7 +93,7 @@ test("司机移动端：安全提示、异常上报、到达与完成分离、�
   await page.getByLabel("预计延误（分钟）").fill("0");
   await page.getByLabel("现场描述").fill("停车等待，当前延误为零。");
   await page.getByRole("button", { name: "提交异常", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("异常已登记");
+  await expect(page.locator(".feedback.notice")).toContainText("异常已登记");
   await page.locator(".route-stop").first().click();
   await expect(
     page.getByRole("button", { name: "确认配送完成" }),
@@ -138,7 +139,7 @@ test("移动调度与登录布局无横向溢出，助手可展开收起", async
   ).toBeTruthy();
   await page.getByRole("button", { name: "打开智能助手" }).click();
   await expect(
-    page.getByRole("complementary", { name: "智能协作面板" }),
+    page.getByRole("complementary", { name: "事件协同" }),
   ).toBeVisible();
   await page.getByLabel("发送给智能助手").fill("前面堵车了，估计晚20分钟");
   await page.getByRole("button", { name: "发送消息" }).click();
@@ -147,7 +148,7 @@ test("移动调度与登录布局无横向溢出，助手可展开收起", async
   );
   await page.getByRole("button", { name: "关闭助手" }).click();
   await expect(
-    page.getByRole("complementary", { name: "智能协作面板" }),
+    page.getByRole("complementary", { name: "事件协同" }),
   ).not.toBeVisible();
 });
 test("真实模式登录失败不会切换为 Mock", async ({ page }) => {
@@ -214,6 +215,23 @@ test("API 契约链路：Bearer、幂等键、202轮询、审批、重复提交�
         expect(url.searchParams.get("vehicle_id")).toBeTruthy();
       expect(req.headers().authorization).toBe("Bearer TEST_TOKEN_NOT_REAL");
       expect(req.headers()["x-contract-version"]).toBe("1.0");
+      if (path.startsWith("/map/"))
+        return r.fulfill({
+          status: 503,
+          json: {
+            code: "MAP_UNAVAILABLE",
+            message: "业务回归夹具未启用地图",
+            data: null,
+            error: null,
+            request_id: "req_map_test",
+            operation_id: null,
+            meta: {
+              contract_version: "1.0",
+              data_time: new Date().toISOString(),
+              replayed: false,
+            },
+          },
+        });
       if (req.method() === "POST") {
         expect(req.headers()["idempotency-key"]).toMatch(/^[A-Za-z0-9_-]+$/);
         writes.push({ path, headers: req.headers(), body });
@@ -275,7 +293,9 @@ test("车辆范围切换只显示对应快照，车队规模保持独立", async
   await page.getByLabel("选择配送车辆").selectOption("V02");
   await expect(page.locator(".fleet-major")).toContainText("02");
   await expect(page.locator(".fleet-head")).toContainText("V02");
-  await page.getByRole("button", { name: "配送节点网络", exact: true }).click();
+  await page
+    .getByRole("button", { name: "配送任务与地图", exact: true })
+    .click();
   await expect(page.locator(".network-panel")).toContainText("南岸配送站");
   await expect(page.locator(".network-panel")).not.toContainText(
     "滨江生活中心",

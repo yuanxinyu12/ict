@@ -12,26 +12,24 @@ import {
   Expand,
   Minimize2,
   Focus,
-  Map,
-  Network,
-  Truck,
   MapPin,
   X,
-  ArrowRight,
   Package,
   Clock3,
+  RefreshCw,
 } from "lucide-vue-next";
 import type { Context, Schema } from "../../api/types";
 import { label, time } from "../../lib/format";
+import { adaptMapData } from "../../services/maps/mapDataAdapter";
+import { adaptWuhanMap } from "../../services/maps/wuhanAdapter";
 
 import {
-  geographyIssue,
   type GeographicRouteData,
   type GeographicMapConfig,
   type Stop,
 } from "./types";
-const GeographicMap = defineAsyncComponent({
-  loader: () => import("./GeographicMap.vue"),
+const AmapMap = defineAsyncComponent({
+  loader: () => import("./AmapMap.vue"),
   onError(_e, _retry, fail) {
     fail();
   },
@@ -51,6 +49,11 @@ const props = withDefaults(
     planStatus?: string;
     nextOrder?: string;
     geography?: GeographicRouteData;
+    demoMap?: Schema["DemoMapOutput"];
+    referenceMap?: Schema["DemoMapOutput"];
+    dataLoading?: boolean;
+    dataError?: string;
+    localSample?: boolean;
     mapConfig?: GeographicMapConfig;
     compact?: boolean;
     title?: string;
@@ -68,36 +71,55 @@ const props = withDefaults(
 const emit = defineEmits<{
   "update:selectedOrder": [string];
   select: [string];
+  "select-node": [{ nodeId: string; vehicleId?: string }];
+  refresh: [];
 }>();
 const root = ref<HTMLElement>();
+const amap = ref<{ fit: () => void }>();
 let previousFocus: HTMLElement | null = null;
 let previousOverflow = "";
 const expanded = ref(false),
   focusOrder = ref(""),
   message = ref(""),
   retry = ref(0),
-  mapReady = ref(false),
-  routeKind = ref<"road" | "connections" | "empty">("empty");
-const mappedData = computed(() =>
-  geographyIssue(
-    props.geography,
-    props.mapConfig,
-    props.context,
-    props.stops,
-    props.vehicleId,
-    props.planId,
-    props.planVersion,
-  )
-    ? undefined
-    : props.geography,
+  mapReady = ref(false);
+const mapModel = computed(() =>
+  props.demoMap
+    ? adaptWuhanMap({
+        data: props.demoMap,
+        reference: props.referenceMap,
+        context: props.context,
+        stops: props.stops,
+        baseline: props.baseline,
+        vehicleId: props.vehicleId,
+        planId: props.planId,
+        planVersion: props.planVersion,
+        local: !!props.localSample,
+      })
+    : adaptMapData({
+        data: props.geography,
+        context: props.context,
+        stops: props.stops,
+        baseline: props.baseline,
+        vehicleId: props.vehicleId,
+        planId: props.planId,
+        planVersion: props.planVersion,
+        demoAllowed: props.dataMode === "demo",
+      }),
 );
-function ready(result: {
-  kind: "road" | "connections" | "empty";
-  points: number;
-}) {
+const mappedData = computed(() => mapModel.value.markers.length > 0);
+const routeKind = computed(() =>
+  mapModel.value.layers.some((l) => l.geometryKind === "SCHEMATIC")
+    ? "schematic"
+    : mapModel.value.layers.length
+      ? "road"
+      : "empty",
+);
+function ready() {
   mapReady.value = true;
-  routeKind.value = result.kind;
+  message.value = "";
 }
+
 const selected = computed(() =>
   props.stops.find((s) => s.order_no === props.selectedOrder),
 );
@@ -112,6 +134,7 @@ function select(orderNo: string) {
   emit("select", orderNo);
 }
 function failure(reason: string) {
+  mapReady.value = false;
   message.value = reason;
 }
 function reload() {
@@ -191,24 +214,37 @@ watch(
       ref="root"
       :role="expanded ? 'dialog' : 'region'"
       :aria-modal="expanded ? true : undefined"
-      class="map-view"
+      class="map-view amap-map-view"
       :class="{ expanded, compact, candidate }"
       :aria-label="title"
     >
       <header class="map-header">
         <div>
           <span class="eyebrow"
-            >MAP ADAPTER / DATA PENDING
-            <span v-if="dataMode === 'demo'">/ DEMO</span></span
+            >配送地图 <span v-if="dataMode === 'demo'">/ 本地演示</span></span
           >
           <h3>{{ title }}</h3>
         </div>
         <div class="map-controls">
           <button
             class="icon-button"
-            :aria-label="focusOrder ? '恢复全部配送节点' : '聚焦选中配送节点'"
-            :disabled="!mappedData || (!selectedOrder && !focusOrder)"
-            @click="focusOrder = focusOrder ? '' : selectedOrder"
+            aria-label="刷新配送地图数据"
+            :disabled="dataLoading"
+            @click="emit('refresh')"
+          >
+            <RefreshCw :size="17" />
+          </button>
+          <button
+            class="icon-button"
+            :aria-label="
+              selectedOrder && mappedData ? '聚焦选中配送节点' : '回到当前路线'
+            "
+            :disabled="!mapReady"
+            @click="
+              selectedOrder && mappedData
+                ? (focusOrder = focusOrder ? '' : selectedOrder)
+                : amap?.fit()
+            "
           >
             <Focus :size="17" /></button
           ><button
@@ -223,7 +259,7 @@ watch(
       <div class="map-mode-bar real-map-bar">
         <span class="map-place-label"
           ><MapPin :size="13" />{{
-            mappedData ? "地理地图 · 已配置数据源" : "地图数据尚未接入"
+            mapReady ? "高德地图" : "高德地图 · 等待加载"
           }}</span
         ><span class="map-plan-badge" :class="{ preview: candidate }">{{
           candidate
@@ -238,62 +274,37 @@ watch(
         :data-route-kind="routeKind"
         :data-plan="planId || 'current'"
       >
-        <GeographicMap
-          v-if="mappedData && mapConfig"
-          :data="mappedData"
-          :config="mapConfig"
-          :context="context"
-          :stops="stops"
-          :baseline="baseline"
+        <AmapMap
+          ref="amap"
+          :model="mapModel"
+          :selected-order="selectedOrder"
+          :focus-order="focusOrder"
           :vehicle-id="vehicleId"
           :plan-id="planId"
           :plan-version="planVersion"
-          :selected-order="selectedOrder"
           :candidate="candidate"
           :risk-orders="riskOrders"
-          :changes="changes"
-          :focus-order="focusOrder"
+          :changed-orders="changes?.map((c) => c.order_no) || []"
           :next-order="nextOrder"
-          :demo="dataMode === 'demo'"
           :retry="retry"
           @select="select"
+          @select-node="emit('select-node', $event)"
           @ready="ready"
           @failure="failure"
+          @retry="reload"
         />
-        <div class="map-position">
-          <Truck :size="16" />
-          <div>
-            <b>{{ vehicleId || "未选择车辆" }}</b
-            ><small>{{
-              mappedData
-                ? "最近确认位置 · " + (vehicle?.location_node_id || "待确认")
-                : "车辆地理位置待后端提供"
-            }}</small>
-          </div>
-          <span>{{ time(vehicle?.location_time) }}</span>
-        </div>
-        <div v-if="!mappedData" class="geography-missing">
-          <MapPin :size="21" /><b>真实地理数据尚未接入</b>
-          <p>
-            当前业务仅提供节点编号与站点顺序。地图组件与布局已保留，等待仓库、配送点、车辆坐标及正式地图配置。
-          </p>
-        </div>
-        <div class="map-scene-caption">
-          <span>{{
-            mappedData ? "真实地理数据" : "配送任务仍可通过列表查看与执行"
-          }}</span
-          ><small>{{
-            routeKind === "road"
-              ? "服务端道路几何"
-              : routeKind === "connections"
-                ? "点位连线 · 非道路导航"
-                : "不使用虚构坐标或驾驶路线"
-          }}</small>
-        </div>
-        <div v-if="message" class="real-map-error" role="status">
+        <div v-if="message && !amap" class="real-map-error" role="status">
           <span>{{ message }}</span
           ><button @click="reload">重新加载</button>
         </div>
+      </div>
+      <div
+        v-if="dataLoading || dataError"
+        class="map-data-feedback"
+        :class="{ error: !!dataError }"
+        role="status"
+      >
+        {{ dataError || "配送地图数据加载中，任务列表仍可使用…" }}
       </div>
       <div v-if="selected && inspect" class="map-node-inspector">
         <div class="inspector-heading">
@@ -326,6 +337,12 @@ watch(
           异常影响节点 · 请核对时间窗风险
         </p>
       </div>
+      <p
+        v-if="mapModel.issues.length && (geography || demoMap)"
+        class="amap-adapter-warning"
+      >
+        {{ mapModel.issues.join("；") }}
+      </p>
       <footer class="map-footer">
         <div class="map-legend">
           <span><i class="legend-current" />所选路线</span
@@ -334,13 +351,15 @@ watch(
           ><span><i class="legend-next" />下一站 / 变更</span>
         </div>
         <small>{{
-          mappedData
-            ? "WGS84 · " + geography?.version
-            : "坐标系 / 地理来源 / 道路几何待提供"
+          mapModel.demo
+            ? "武汉模拟配送 · 模拟连线，不代表实际行驶道路"
+            : mappedData
+              ? "GCJ-02 · " + geography?.version
+              : "真实地理数据尚未接入 · 任务列表仍可使用"
         }}</small>
       </footer>
       <div v-if="expanded" class="expanded-safety">
-        请在安全停车后进行详细操作。路线示意以当前授权快照为准。
+        请在安全停车后进行详细操作。地图道路预览不替代后端业务 ETA。
       </div>
     </section>
   </Teleport>

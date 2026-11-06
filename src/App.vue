@@ -7,7 +7,7 @@ import {
   LogOut,
   Menu,
   RefreshCw,
-  Sparkles,
+  MessageSquareText,
   X,
   ArrowRight,
   CheckCircle2,
@@ -27,6 +27,7 @@ const links = [
   ["/plans", "恢复方案"],
 ];
 function logout() {
+  ops.assistantOpen = false;
   ops.logout();
   router.push("/login");
 }
@@ -37,6 +38,8 @@ function logout() {
     :class="{
       'driver-app': ops.isDriver,
       'overview-app': route.path === '/overview',
+      'collaboration-open':
+        ops.assistantOpen && !!ops.user && route.path !== '/login',
     }"
   >
     <header v-if="route.path !== '/login' && ops.user" class="app-header">
@@ -44,9 +47,7 @@ function logout() {
         ><span class="brand-symbol"><i /><i /><i /></span
         ><span>运筹助手<small>YUNCHOU / MOBILITY</small></span></RouterLink
       >
-      <span v-if="ops.isDriver" class="driver-header-role"
-        >DRIVER WORKSPACE <i /> 司机工作空间</span
-      >
+      <span v-if="ops.isDriver" class="driver-header-role">司机工作空间</span>
       <nav v-if="!ops.isDriver" class="pill-nav" :class="{ open: menu }">
         <RouterLink
           v-for="[to, title] in links"
@@ -70,9 +71,13 @@ function logout() {
         ><button
           class="icon-button"
           aria-label="打开智能助手"
+          title="事件协同"
           @click="ops.assistantOpen = !ops.assistantOpen"
         >
-          <Sparkles :size="19" /></button
+          <MessageSquareText :size="19" /><span
+            class="collaboration-entry-label"
+            >事件协同</span
+          ></button
         ><button class="user-button" @click="logout" title="退出登录">
           <span>{{ ops.isDriver ? "司" : "调" }}</span
           ><span class="user-name">{{ ops.user.username }}</span
@@ -136,18 +141,11 @@ function logout() {
         · {{ ops.pendingJob }}</span
       ><small>任务受理不等于业务已完成</small>
     </div>
-    <RouterView /><Assistant /><button
-      v-if="route.path !== '/login' && !ops.assistantOpen"
-      class="assistant-launch"
-      aria-label="打开智能协作面板"
-      @click="ops.assistantOpen = true"
-    >
-      <Sparkles :size="20" /><span>智能协作</span><ArrowUpRight :size="17" />
-    </button>
+    <RouterView /><Assistant />
     <footer v-if="route.path !== '/login' && !ops.isDriver" class="app-footer">
-      <span>运筹有序，配送从容。</span
+      <span>运筹助手</span
       ><span
-        >AI × 最小扰动恢复 <i />
+        >配送异常处置 <i />
         {{
           ops.mode === "demo"
             ? "独立前端演示 · 所有指标为样例"

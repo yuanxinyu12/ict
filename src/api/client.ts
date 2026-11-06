@@ -20,6 +20,7 @@ export async function request<T>(
   body?: unknown,
   key?: string,
   externalSignal?: AbortSignal,
+  method?: "GET" | "POST" | "PUT",
 ): Promise<T> {
   const controller = new AbortController();
   const requestToken = token;
@@ -33,7 +34,7 @@ export async function request<T>(
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (key) headers["Idempotency-Key"] = key;
     const response = await fetch("/api/v1" + path, {
-      method: body === undefined ? "GET" : "POST",
+      method: method || (body === undefined ? "GET" : "POST"),
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: externalSignal

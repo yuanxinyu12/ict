@@ -1,58 +1,93 @@
 <script setup lang="ts">
-import { ref, nextTick } from "vue";
+import { ref, nextTick, watch } from "vue";
 import {
   X,
   ArrowUp,
   ArrowUpRight,
-  Sparkles,
+  History,
   MessageSquareText,
 } from "lucide-vue-next";
 import { useOps } from "../stores/ops";
 import { label } from "../lib/format";
+import { useConversations } from "../stores/conversations";
+
+const history = useConversations(),
+  historyOpen = ref(false);
+watch(historyOpen, (open) => {
+  if (open) void history.loadList();
+});
 const ops = useOps(),
   message = ref(""),
   feed = ref<HTMLElement>();
+let returnFocus: HTMLElement | null = null;
+watch(
+  () => ops.assistantOpen,
+  async (open) => {
+    if (open) {
+      returnFocus = document.activeElement as HTMLElement;
+      await nextTick();
+      document
+        .querySelector<HTMLTextAreaElement>(".assistant-panel textarea")
+        ?.focus();
+    } else if (returnFocus?.isConnected) returnFocus.focus();
+  },
+);
 async function send() {
   const value = message.value.trim();
-  if (!value) return;
+  if (!value || history.loading) return;
   await ops.chat(value);
   if (!ops.error) message.value = "";
   await nextTick();
-  feed.value?.scrollTo({ top: feed.value.scrollHeight, behavior: "smooth" });
+  feed.value?.scrollTo({
+    top: feed.value.scrollHeight,
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto"
+      : "smooth",
+  });
 }
 </script>
 <template>
   <aside
-    v-if="ops.assistantOpen"
+    v-if="ops.assistantOpen && ops.user"
     class="assistant-panel"
-    aria-label="智能协作面板"
+    aria-label="事件协同"
+    @keydown.esc.stop="ops.assistantOpen = false"
   >
-    <header>
-      <span class="assistant-mark"><Sparkles :size="21" /></span>
+    <header class="collaboration-header">
+      <MessageSquareText :size="18" />
       <div>
-        <b>运筹协作助手</b
-        ><small>{{
-          ops.mode === "demo"
-            ? "本地规则演示 · 非真实模型调用"
-            : "业务后端统一调用 · AI模式待核实"
-        }}</small>
+        <b>事件协同</b
+        ><small>{{ ops.mode === "demo" ? "本地演示" : "业务仿真" }}</small>
       </div>
+      <button
+        class="icon-button"
+        aria-label="历史会话"
+        :aria-expanded="historyOpen"
+        @click="historyOpen = !historyOpen"
+      >
+        <History :size="17" />
+      </button>
       <button
         class="icon-button"
         aria-label="关闭助手"
         @click="ops.assistantOpen = false"
       >
-        <X :size="20" />
+        <X :size="18" />
       </button>
     </header>
     <div ref="feed" class="chat-feed">
-      <p v-if="ops.error" class="assistant-error">{{ ops.error }}</p>
-      <div class="assistant-intro">
-        <span class="eyebrow">CALM INTELLIGENCE</span>
-        <h3>让每一次异常，<br />都有下一步。</h3>
-        <p>
-          描述现场情况，或围绕当前事件继续处置。处理结果以业务服务确认的数据为准。
-        </p>
+      <div class="collaboration-context-line">
+        <span>当前上下文</span
+        ><button
+          class="quiet"
+          :disabled="ops.busy"
+          @click="
+            history.cancel();
+            ops.newConversation();
+          "
+        >
+          新会话
+        </button>
       </div>
       <div class="chat-context">
         <MessageSquareText :size="17" />
@@ -64,6 +99,95 @@ async function send() {
             >{{ ops.conversationId ? "同一会话多轮补充" : "新异常描述" }} ·
             {{ ops.chatStateLabel }}</small
           >
+        </div>
+      </div>
+      <div class="conversation-history" v-if="historyOpen">
+        <div v-if="historyOpen">
+          <p v-if="history.error" class="assistant-error">
+            {{ history.error }}
+          </p>
+          <p v-if="history.listLoading">正在读取会话…</p>
+          <p v-else-if="!history.items.length">当前没有已保存会话。</p>
+          <button
+            v-for="item in history.items"
+            :key="item.conversation_id"
+            class="history-item"
+            :disabled="history.loading || (ops.busy && !ops.polling)"
+            @click="history.restore(item)"
+          >
+            <b>{{
+              item.selected_order_no || item.incident_id || "未关联任务"
+            }}</b
+            ><span>{{ item.conversation_id }}</span
+            ><time>{{
+              new Date(item.created_at).toLocaleString("zh-CN", {
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+              })
+            }}</time></button
+          ><button
+            v-if="history.nextOffset !== null"
+            class="quiet"
+            :disabled="history.listLoading"
+            @click="history.loadList(true)"
+          >
+            加载更多会话
+          </button>
+        </div>
+      </div>
+      <p v-if="history.loading" class="history-notice">正在读取会话消息…</p>
+      <div
+        v-if="
+          history.selected &&
+          history.selected.conversation_id === ops.conversationId
+        "
+        class="history-notice"
+      >
+        服务端历史记录；当前业务状态请刷新核对。<button
+          v-if="history.messagesNextOffset !== null"
+          class="quiet"
+          :disabled="history.loading || ops.busy"
+          @click="history.restore(history.selected!, true)"
+        >
+          加载更多消息</button
+        ><small
+          v-for="turn in history.turns.filter((t) => t.status !== 'SUCCEEDED')"
+          :key="turn.turn_id"
+          >{{ turn.turn_id }} · {{ label(turn.status) }}</small
+        >
+      </div>
+      <p v-if="ops.chatHistoryIncomplete" class="assistant-error">
+        活动轮次尚未读取，请继续加载消息后再发送。
+      </p>
+      <p v-if="ops.error" class="assistant-error">{{ ops.error }}</p>
+
+      <div
+        v-if="!ops.messages.length && !ops.chatJob && !historyOpen"
+        class="assistant-empty"
+      >
+        <div v-if="ops.workspace" class="related-event-summary">
+          <small>{{
+            ops.chatIncidentId === ops.workspace.incident.incident_id
+              ? "当前关联事件"
+              : "相关事件 · 可在下方关联"
+          }}</small>
+          <b
+            >{{ label(ops.workspace.incident.event_type) }} ·
+            {{ ops.workspace.incident.vehicle_id }}</b
+          >
+          <p>{{ ops.workspace.incident.description }}</p>
+        </div>
+        <h3>{{ ops.chatIncidentId ? "补充事件信息" : "描述配送异常" }}</h3>
+        <p>说明现场情况、预计延误或收货时间变化。信息不足时会继续补问。</p>
+        <div class="assistant-starters" aria-label="异常描述草稿">
+          <span>填写草稿：</span
+          ><button type="button" @click="message = '前方道路出现拥堵，'">
+            道路拥堵</button
+          ><button type="button" @click="message = '收货方希望调整收货时间，'">
+            收货时间变化
+          </button>
         </div>
       </div>
       <details class="ai-runtime-status">
@@ -95,11 +219,11 @@ async function send() {
         class="chat-message"
         :class="m.role"
       >
-        <small>{{ m.role === "user" ? "您" : "运筹助手" }}</small>
+        <small>{{ m.role === "user" ? "您" : "协作回复" }}</small>
         <p>{{ m.text }}</p>
       </article>
       <div v-if="ops.chatJob" class="job-progress">
-        <span class="status-dot" /> {{ label(ops.chatJob.job_status)
+        <span class="status-dot" /> 异步作业 · {{ label(ops.chatJob.job_status)
         }}<small>{{ ops.chatJob.job_id }}</small>
       </div>
       <button
@@ -252,7 +376,8 @@ async function send() {
             :value="ops.chatOrderNo"
             :disabled="ops.busy"
             @change="
-              ops.setChatContext(($event.target as HTMLSelectElement).value)
+              history.cancel();
+              ops.setChatContext(($event.target as HTMLSelectElement).value);
             "
             :required="!ops.isDriver && !ops.chatIncidentId"
           >
@@ -262,18 +387,14 @@ async function send() {
             </option>
           </select></label
         ><button
-          type="button"
-          class="quiet"
-          :disabled="ops.busy"
-          @click="ops.newConversation"
-        >
-          新会话</button
-        ><button
           v-if="ops.workspace"
           type="button"
           class="quiet"
           :disabled="ops.busy"
-          @click="ops.setChatContext('', ops.workspace!.incident.incident_id)"
+          @click="
+            history.cancel();
+            ops.setChatContext('', ops.workspace!.incident.incident_id);
+          "
         >
           关联当前异常
         </button>
@@ -282,19 +403,27 @@ async function send() {
         v-model="message"
         aria-label="发送给智能助手"
         placeholder="描述异常，或询问下一步…"
+        @keydown.ctrl.enter.prevent="send"
+        @keydown.meta.enter.prevent="send"
         maxlength="4000"
         required
       />
       <footer>
         <small>{{
-          ops.isDriver ? "请在安全停车后操作" : "只展示业务结果，不展示私有推理"
+          ops.isDriver ? "请在安全停车后操作" : "Ctrl+Enter 发送"
         }}</small
         ><button
           class="send-button"
-          :disabled="ops.busy || ops.chatHasPending || !message.trim()"
+          :disabled="
+            ops.busy ||
+            ops.chatHasPending ||
+            ops.chatHistoryIncomplete ||
+            history.loading ||
+            !message.trim()
+          "
           aria-label="发送消息"
         >
-          <ArrowUp :size="19" />
+          <ArrowUp :size="16" /><span>发送</span>
         </button>
       </footer>
     </form>

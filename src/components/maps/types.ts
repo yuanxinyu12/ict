@@ -3,6 +3,7 @@ export type Stop = Schema["RouteStopInput"];
 export type MapSelection = { orderNo: string; stopId: string; nodeId: string };
 // Frontend adapter contract only. No new backend endpoint or inferred facts fields.
 export interface GeographicRouteData {
+  dataKind?: "BUSINESS" | "DEMO";
   coordinateSystem: "WGS84" | "GCJ02" | "BD09";
   source: string;
   version: string;
@@ -15,6 +16,9 @@ export interface GeographicRouteData {
     planId: string | null;
     planVersion: number | null;
     routeRevision: number | null;
+    geometryKind?: "ROAD";
+    stopIds?: string[];
+    role?: "CURRENT" | "ORIGINAL" | "CANDIDATE";
     coordinates: [number, number][];
   }[];
 }
