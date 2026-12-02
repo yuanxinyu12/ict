@@ -1,8 +1,7 @@
-import { createApp } from "vue";
+import { createApp, defineAsyncComponent } from "vue";
 import { createPinia } from "pinia";
 import { createRouter, createWebHashHistory } from "vue-router";
 import App from "./App.vue";
-import Workspace from "./views/Workspace.vue";
 import Login from "./views/Login.vue";
 import { useOps } from "./stores/ops";
 import "@fontsource/manrope/latin-400.css";
@@ -17,6 +16,14 @@ import "./driver-responsive.css";
 import "./components/maps/amap.css";
 import "./design-upgrade.css";
 import "./product-refinement.css";
+import "./readability.css";
+import "./product-workspace.css";
+import { applyAppTheme, savedTheme } from "./components/maps/mapThemes";
+applyAppTheme(savedTheme().id);
+// Lazy: Workspace now covers overview/incidents/plans/driver and keeps growing
+// with each feature; loading it eagerly bloated the login page's bundle with
+// code it never needs before a successful login.
+const Workspace = defineAsyncComponent(() => import("./views/Workspace.vue"));
 const router = createRouter({
   history: createWebHashHistory(),
   scrollBehavior: () => ({ top: 0 }),

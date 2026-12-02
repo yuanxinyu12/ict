@@ -78,3 +78,12 @@ docs/github-upload-review/
 /docs/backend-20261104-integration.md
 
 /docs/amap-backend-requirements.md
+
+# Local preview helpers and pre-change backups.
+/_backup_before_polish/
+/start-preview.bat
+# Local full-project copies and team handoff notes stay outside the Web release.
+/yunchou-assistant-*/
+/docs/前端修改清单_*.md
+/docs/前端团队交接说明_*.md
+/docs/群聊交接消息_*.md

@@ -126,6 +126,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Incidents */
+        get: operations["list_incidents_api_v1_incidents_get"];
+        put?: never;
+        /** Browser Incident */
+        post: operations["browser_incident_api_v1_incidents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/road-recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Road Recovery */
+        post: operations["road_recovery_api_v1_incidents__incident_id__road_recovery_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agent-tools/incidents": {
         parameters: {
             query?: never;
@@ -140,24 +175,6 @@ export interface paths {
          * @description 明确异常类型、车辆及必要事实后使用；道路延误必须有明确整数分钟数。CREATE 返回201，UPDATE 返回200；保存不等于解决，窗口须人工核实。写入必须复用逻辑幂等键。
          */
         post: operations["upsert_incident"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/incidents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Incidents */
-        get: operations["list_incidents_api_v1_incidents_get"];
-        put?: never;
-        /** Incident */
-        post: operations["incident_api_v1_incidents_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -372,6 +389,26 @@ export interface paths {
          * @description 浏览器登录专用；调度员从事件列表进入，司机限本人车辆。返回当前授权事件、分析与候选状态，重新核验过期和依赖版本，不包含他人的作业或CHAT。
          */
         get: operations["incident_workspace_api_v1_incidents__incident_id__workspace_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查看事件处置链路时间轴
+         * @description 浏览器登录专用；调度员从事件或复盘入口进入，司机限本人车辆。按真实发生时间汇总上报、分析、候选、审批、司机确认等只读事件，不新增或推断任何状态。
+         */
+        get: operations["incident_timeline_api_v1_incidents__incident_id__timeline_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -631,6 +668,35 @@ export interface components {
             /** Snapshot Id */
             snapshot_id: string;
         };
+        /** BrowserIncidentInput */
+        BrowserIncidentInput: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "CREATE" | "UPDATE";
+            /** Incident Id */
+            incident_id?: string | null;
+            /** Expected Incident Version */
+            expected_incident_version?: number | null;
+            /** Event Type */
+            event_type?: ("ROAD_DELAY" | "RECEIVING_WINDOW_CHANGE" | "VEHICLE_BREAKDOWN") | null;
+            /** Vehicle Id */
+            vehicle_id?: string | null;
+            /** Order No */
+            order_no?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Delay Minutes */
+            delay_minutes?: number | null;
+            /** Reported Window Start */
+            reported_window_start?: string | null;
+            /** Reported Window End */
+            reported_window_end?: string | null;
+            /** Occurred At */
+            occurred_at?: string | null;
+            road_report?: components["schemas"]["RoadReport"] | null;
+        };
         /** ChatInput */
         ChatInput: {
             /** Message */
@@ -656,6 +722,23 @@ export interface components {
              * Format: date-time
              */
             occurred_at: string;
+        };
+        /** CongestionSegment */
+        CongestionSegment: {
+            /** Road Name */
+            road_name: string;
+            /** Direction */
+            direction: string;
+            /** Start */
+            start: [
+                number,
+                number
+            ];
+            /** End */
+            end: [
+                number,
+                number
+            ];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -773,6 +856,43 @@ export interface components {
             expected_plan_version: number;
             /** Reason */
             reason: string;
+        };
+        /** RoadLocation */
+        RoadLocation: {
+            /** Longitude */
+            longitude: number;
+            /** Latitude */
+            latitude: number;
+            /**
+             * Captured At
+             * Format: date-time
+             */
+            captured_at: string;
+            /**
+             * Accuracy M
+             * @default null
+             */
+            accuracy_m: number | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "GPS" | "MAP_PIN";
+            /**
+             * Coordinate System
+             * @enum {string}
+             */
+            coordinate_system: "WGS84" | "GCJ02";
+        };
+        /** RoadRecoveryInput */
+        RoadRecoveryInput: {
+            /** Expected Incident Version */
+            expected_incident_version: number;
+        };
+        /** RoadReport */
+        RoadReport: {
+            location: components["schemas"]["RoadLocation"];
+            congestion: components["schemas"]["CongestionSegment"];
         };
         /** TaskTokenInput */
         TaskTokenInput: {
@@ -1126,6 +1246,8 @@ export interface components {
             reported_at: string;
             /** Occurred At */
             occurred_at: string | null;
+            /** @default null */
+            road_report: components["schemas"]["RoadReport"] | null;
             /** Can Analyze */
             can_analyze: boolean;
             /** Superseded Plan Ids */
@@ -1207,6 +1329,35 @@ export interface components {
             order_impacts: components["schemas"]["OrderImpact"][];
             /** Missing Fields */
             missing_fields: string[];
+            /** @default null */
+            road_comparison: components["schemas"]["RoadComparison"] | null;
+        };
+        /** ApprovalReview */
+        ApprovalReview: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "NOT_RECORDED" | "REQUIRES_MANUAL" | "AUTO_APPROVED" | "MANUAL_APPROVED";
+            /** Policy */
+            policy: string | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Reasons */
+            reasons: string[];
+            /**
+             * Next Actor
+             * @enum {string}
+             */
+            next_actor: "NONE" | "DISPATCHER" | "DRIVER" | "RECOMPUTE";
+            /** Next Step */
+            next_step: string;
+            /** Reservation Expires At */
+            reservation_expires_at: string | null;
+            /** Required Driver Count */
+            required_driver_count: number;
+            /** Accepted Driver Count */
+            accepted_driver_count: number;
         };
         /** Change */
         Change: {
@@ -1274,6 +1425,11 @@ export interface components {
         };
         /** Metrics */
         Metrics: {
+            /**
+             * Road Strategy
+             * @default null
+             */
+            road_strategy: ("WAIT" | "DETOUR" | "RESEQUENCE") | null;
             /** Unresolved Order Count */
             unresolved_order_count: number;
             /** Late Order Count */
@@ -1291,7 +1447,7 @@ export interface components {
             /** Total Distance M */
             total_distance_m: number;
             /** Extra Distance M */
-            extra_distance_m: number;
+            extra_distance_m: number | null;
             /** Computation Ms */
             computation_ms: number;
         };
@@ -1336,8 +1492,40 @@ export interface components {
             /** Evidence Refs */
             evidence_refs: string[];
         };
+        /** PlanExplanation */
+        PlanExplanation: {
+            /** Comparison Available */
+            comparison_available: boolean;
+            /** Recommended */
+            recommended: boolean;
+            /** Baseline Late Order Count */
+            baseline_late_order_count: number | null;
+            /** Baseline Total Delay Minutes */
+            baseline_total_delay_minutes: number | null;
+            /** Late Orders Reduced */
+            late_orders_reduced: number | null;
+            /** Delay Minutes Reduced */
+            delay_minutes_reduced: number | null;
+            /** Summary */
+            summary: string;
+            /** Recommendation Reason */
+            recommendation_reason: string;
+            /** Tradeoffs */
+            tradeoffs: string[];
+            /** Evidence Refs */
+            evidence_refs: string[];
+        };
         /** PlanOutput */
         PlanOutput: {
+            /** @default null */
+            approval_review: components["schemas"]["ApprovalReview"] | null;
+            /** @default null */
+            explanation: components["schemas"]["PlanExplanation"] | null;
+            /**
+             * Approval Mode
+             * @default null
+             */
+            approval_mode: ("AUTOMATIC_RULE" | "MANUAL") | null;
             /** Plan Id */
             plan_id: string;
             /** Plan Group Id */
@@ -1372,6 +1560,54 @@ export interface components {
             required_driver_ids: string[];
             /** Target Routes */
             target_routes: components["schemas"]["RouteStopInput"][];
+        };
+        /** RoadComparison */
+        RoadComparison: {
+            /** Origin */
+            origin: [
+                number,
+                number
+            ];
+            /** Avoid Area */
+            avoid_area: [
+                number,
+                number
+            ][];
+            /**
+             * Source
+             * @constant
+             */
+            source: "AMAP";
+            /** Wait Minutes */
+            wait_minutes: number;
+            /** Recommended Strategy */
+            recommended_strategy: ("WAIT" | "DETOUR" | "RESEQUENCE") | null;
+            /** Variants */
+            variants: components["schemas"]["RoadComparisonVariant"][];
+        };
+        /** RoadComparisonVariant */
+        RoadComparisonVariant: {
+            /**
+             * Strategy
+             * @enum {string}
+             */
+            strategy: "WAIT" | "DETOUR" | "RESEQUENCE";
+            /** Available */
+            available: boolean;
+            /**
+             * Reason
+             * @default null
+             */
+            reason: string | null;
+            /** @default null */
+            metrics: components["schemas"]["Metrics"] | null;
+            /** @default null */
+            constraints: components["schemas"]["Constraints"] | null;
+            /**
+             * Order Impacts
+             * @default null
+             */
+            order_impacts: components["schemas"]["OrderImpact"][] | null;
         };
         /** SearchScope */
         SearchScope: {
@@ -1547,6 +1783,11 @@ export interface components {
              * @enum {integer}
              */
             poll_after_seconds: 2 | 5;
+            /**
+             * Followup Job Id
+             * @default null
+             */
+            followup_job_id: string | null;
         };
         /** Envelope[JobOutput] */
         "Envelope[JobOutput]": {
@@ -1679,6 +1920,44 @@ export interface components {
             operation_id: string | null;
             meta: components["schemas"]["Meta"];
         };
+        /** IncidentTimelineOutput */
+        IncidentTimelineOutput: {
+            /** Incident Id */
+            incident_id: string;
+            /** Events */
+            events: components["schemas"]["TimelineEvent"][];
+        };
+        /** TimelineEvent */
+        TimelineEvent: {
+            /** Step */
+            step: string;
+            /** Label */
+            label: string;
+            /** Occurred At */
+            occurred_at: string | null;
+            /** Entity Type */
+            entity_type: string;
+            /** Entity Id */
+            entity_id: string;
+            /** Detail */
+            detail: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+        };
+        /** Envelope[IncidentTimelineOutput] */
+        "Envelope[IncidentTimelineOutput]": {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            data: components["schemas"]["IncidentTimelineOutput"] | null;
+            error: components["schemas"]["ErrorDetail"] | null;
+            /** Request Id */
+            request_id: string;
+            /** Operation Id */
+            operation_id: string | null;
+            meta: components["schemas"]["Meta"];
+        };
         /** MapNodeOutput */
         MapNodeOutput: {
             /** Node Id */
@@ -1749,6 +2028,11 @@ export interface components {
         MapVehicleOutput: {
             /** Vehicle Id */
             vehicle_id: string;
+            /**
+             * Status
+             * @default null
+             */
+            status: ("AVAILABLE" | "ON_TASK" | "UNAVAILABLE") | null;
             /** Route Revision */
             route_revision: number;
             /** Location Node Id */
@@ -1758,6 +2042,16 @@ export interface components {
              * @constant
              */
             location_basis: "NODE";
+            /**
+             * Breakdown Incident Id
+             * @default null
+             */
+            breakdown_incident_id: string | null;
+            /**
+             * Breakdown Status
+             * @default null
+             */
+            breakdown_status: string | null;
         };
         /** Envelope[MapOutput] */
         "Envelope[MapOutput]": {
@@ -1975,6 +2269,19 @@ export interface components {
             operation_id: string | null;
             meta: components["schemas"]["Meta"];
         };
+        /** GCJ02MultiLineString */
+        GCJ02MultiLineString: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "MultiLineString";
+            /** Coordinates */
+            coordinates: [
+                number,
+                number
+            ][][];
+        };
         /** MapRouteOutput */
         MapRouteOutput: {
             /** Vehicle Id */
@@ -1999,7 +2306,16 @@ export interface components {
             distance_m: number;
             /** Duration Seconds */
             duration_seconds: number;
-            geometry: components["schemas"]["GCJ02LineString"] | null;
+            /** Geometry */
+            geometry: components["schemas"]["GCJ02LineString"] | components["schemas"]["GCJ02MultiLineString"] | null;
+            /**
+             * Reported Origin
+             * @default null
+             */
+            reported_origin: [
+                number,
+                number
+            ] | null;
             /**
              * Source
              * @constant
@@ -2895,134 +3211,6 @@ export interface operations {
             };
         };
     };
-    upsert_incident: {
-        parameters: {
-            query?: never;
-            header: {
-                "X-Request-ID"?: string;
-                "X-Trace-ID"?: string;
-                "X-Contract-Version"?: "1.0";
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["IncidentInput"];
-            };
-        };
-        responses: {
-            /** @description 成功，data包含结构化业务结果。 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
-                };
-            };
-            /** @description 异常已保存，尚未代表解决。 */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
-                };
-            };
-            /** @description 标准错误，data为null。 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
-                };
-            };
-            /** @description 标准错误，data为null。 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
-                };
-            };
-            /** @description 标准错误，data为null。 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
-                };
-            };
-            /** @description 标准错误，data为null。 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
-                };
-            };
-            /** @description 标准错误，data为null。 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
-                };
-            };
-            /** @description 标准错误，data为null。 */
-            426: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
-                };
-            };
-            /** @description 标准错误，data为null。 */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
-                };
-            };
-            /** @description 标准错误，data为null。 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
-                };
-            };
-            /** @description 标准错误，data为null。 */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
-                };
-            };
-            /** @description 标准错误，data为null。 */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
-                };
-            };
-        };
-    };
     list_incidents_api_v1_incidents_get: {
         parameters: {
             query?: never;
@@ -3137,7 +3325,256 @@ export interface operations {
             };
         };
     };
-    incident_api_v1_incidents_post: {
+    browser_incident_api_v1_incidents_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Request-ID"?: string;
+                "X-Trace-ID"?: string;
+                "X-Contract-Version"?: "1.0";
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrowserIncidentInput"];
+            };
+        };
+        responses: {
+            /** @description 成功，data包含结构化业务结果。 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
+                };
+            };
+            /** @description 异常已保存，尚未代表解决。 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentOutput]"];
+                };
+            };
+        };
+    };
+    road_recovery_api_v1_incidents__incident_id__road_recovery_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Request-ID"?: string;
+                "X-Trace-ID"?: string;
+                "X-Contract-Version"?: "1.0";
+                "Idempotency-Key": string;
+            };
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoadRecoveryInput"];
+            };
+        };
+        responses: {
+            /** @description 持久化受理；请查询任务状态。 */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[QueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[QueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[QueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[QueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[QueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[QueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[QueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[QueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[QueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[QueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[QueuedOutput]"];
+                };
+            };
+        };
+    };
+    upsert_incident: {
         parameters: {
             query?: never;
             header: {
@@ -4671,6 +5108,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope[IncidentWorkspaceOutput]"];
+                };
+            };
+        };
+    };
+    incident_timeline_api_v1_incidents__incident_id__timeline_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Request-ID"?: string;
+                "X-Trace-ID"?: string;
+                "X-Contract-Version"?: "1.0";
+            };
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功，data包含结构化业务结果。 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentTimelineOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentTimelineOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentTimelineOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentTimelineOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentTimelineOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentTimelineOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentTimelineOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentTimelineOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentTimelineOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentTimelineOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[IncidentTimelineOutput]"];
                 };
             };
         };

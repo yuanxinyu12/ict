@@ -48,7 +48,7 @@ async function demo(role: "DISPATCHER" | "DRIVER") {
       <div class="login-form-wrap">
         <div class="section-kicker">账号登录</div>
         <h2>进入工作空间</h2>
-        <p>连接您的车队，继续今天的配送。</p>
+        <p>使用调度员或司机账号登录，权限由业务服务验证。</p>
         <form @submit.prevent="login">
           <label
             >工作账号<input
@@ -74,7 +74,7 @@ async function demo(role: "DISPATCHER" | "DRIVER") {
             }}<ArrowRight :size="18" />
           </button>
         </form>
-        <div class="login-divider"><span>探索产品体验</span></div>
+        <div class="login-divider"><span>本地演示入口</span></div>
         <button
           class="secondary full"
           @click="
@@ -104,7 +104,7 @@ async function demo(role: "DISPATCHER" | "DRIVER") {
           </button>
         </div>
         <div class="login-footnote">
-          <span class="status-dot" /> SIMULATION 环境
+          <span class="status-dot" /> 配送业务仿真
           <small>华为 ICT 创新赛 · 赛题一</small>
         </div>
       </div>

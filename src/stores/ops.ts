@@ -6,6 +6,7 @@ import {
   abortableDelay,
   chatBusinessLabel,
   continuationLabel,
+  continuationMessage,
 } from "../lib/chat-state";
 import { mockRequest, configureDemoScenario } from "../mock/transport";
 import { isMapRoutingResult } from "../lib/map-result";
@@ -62,6 +63,12 @@ export const useOps = defineStore("ops", () => {
     >([]);
   const chatHistoryIncomplete = ref(false),
     mapRouting = ref<Schema["MapRoutingOutput"] | null>(null);
+  // UI-only intent: never submits an incident or obtains GPS automatically.
+  const onsiteRequest = ref<{
+    incidentId: string;
+    orderNo: string;
+    description: string;
+  } | null>(null);
   const pending = ref<Pending | null>(null),
     pendingJob = ref(""),
     recoveryResult = ref(""),
@@ -129,7 +136,11 @@ export const useOps = defineStore("ops", () => {
   const expired = (p: Plan) =>
     p.status === "STALE" ||
     p.status === "SUPERSEDED" ||
-    (p.status === "PENDING_APPROVAL" && Date.parse(p.expires_at) <= now.value);
+    (["PENDING_APPROVAL", "APPROVED_PENDING_ACK"].includes(p.status) &&
+      Date.parse(p.expires_at) <= now.value) ||
+    (p.status === "APPROVED_PENDING_ACK" &&
+      !!p.approval_review?.reservation_expires_at &&
+      Date.parse(p.approval_review.reservation_expires_at) <= now.value);
   function persist() {
     if (mode.value === "api" && user.value)
       sessionStorage.setItem(
@@ -172,6 +183,7 @@ export const useOps = defineStore("ops", () => {
       return;
     if (activeScope === "chat") cancelPolling();
     chatHistoryIncomplete.value = false;
+    onsiteRequest.value = null;
     conversationId.value = undefined;
     chatResult.value = null;
     chatGeneration.value = null;
@@ -370,7 +382,17 @@ export const useOps = defineStore("ops", () => {
         "";
     if (chosen || isDriver.value) await loadContext(chosen, signal);
     else context.value = null;
-    if (workspace.value)
+    // A driver may still be viewing an older incident when dispatch approves
+    // a newer one. Discover the pending adjustment before preserving selection.
+    const awaitingReceipt = isDriver.value
+      ? list.incidents.find(
+          (i) => i.vehicle_id === chosen &&
+            ["AWAITING_ACK", "WAITING_ACK"].includes(i.status),
+        )
+      : undefined;
+    if (awaitingReceipt)
+      await openIncident(awaitingReceipt.incident_id, false, signal);
+    else if (workspace.value)
       await openIncident(workspace.value.incident.incident_id, false, signal);
     else {
       const current = list.incidents.find((i) => i.vehicle_id === chosen);
@@ -582,6 +604,10 @@ export const useOps = defineStore("ops", () => {
                 throw Error("地图路由结果类型不匹配");
               mapRouting.value = data.result as Schema["MapRoutingOutput"];
             } else throw Error("未知的任务结果类型，不能作为聊天结果处理。");
+            if (data.followup_job_id && !visited.has(data.followup_job_id)) {
+              addTask({ ...owner, jobId: data.followup_job_id });
+              queue.push(data.followup_job_id);
+            }
             finishTask(current);
             await refresh(controller.signal);
             done = true;
@@ -592,6 +618,29 @@ export const useOps = defineStore("ops", () => {
         if (!done) {
           notice.value = "后台任务仍未确认，已保留任务引用，可稍后恢复查询。";
           return;
+        }
+      }
+      const rootMessage = [...messages.value]
+        .reverse()
+        .find((m) => m.role === "user" && m.jobId);
+      if (
+        owner.scope === "chat" &&
+        owner.conversationId === conversationId.value &&
+        rootMessage?.jobId &&
+        (visited.size > 1 || !visited.has(rootMessage.jobId))
+      ) {
+        const latest = await call<Job>(
+          "/jobs/" + id(rootMessage.jobId),
+          undefined,
+          undefined,
+          controller.signal,
+        );
+        if (latest.result_kind === "CHAT" && isRunResult(latest.result)) {
+          chatResult.value = latest.result;
+          const displayed = messages.value.find(
+            (m) => m.role === "assistant" && m.jobId === latest.job_id,
+          );
+          if (displayed) displayed.text = latest.result.reply;
         }
       }
       notice.value =
@@ -701,11 +750,22 @@ export const useOps = defineStore("ops", () => {
       const r = await write<Schema["QueuedOutput"]>("/recovery-plans", {
         incident_id: inc.incident_id,
         expected_incident_version: inc.incident_version,
-        snapshot_id: context.value!.snapshot_id,
+        snapshot_id: a.snapshot_id,
         analysis_id: a.analysis_id,
         strategy_profile: "MIN_CHANGE_V1",
       });
       await poll(r.job_id);
+    });
+  }
+  async function generateRoadRecovery() {
+    await guard(async () => {
+      const inc = workspace.value?.incident;
+      if (!inc?.road_report) throw Error("请先确认车辆位置与拥堵路段。");
+      const result = await write<Schema["QueuedOutput"]>(
+        "/incidents/" + id(inc.incident_id) + "/road-recovery",
+        { expected_incident_version: inc.incident_version },
+      );
+      await poll(result.job_id);
     });
   }
   async function planAction(
@@ -757,7 +817,7 @@ export const useOps = defineStore("ops", () => {
       notice.value = "操作已记录，页面显示后端最新状态。";
     });
   }
-  async function report(input: Schema["IncidentInput"]) {
+  async function report(input: Schema["BrowserIncidentInput"]) {
     await guard(async () => {
       const inc = await write<Incident>("/incidents", input);
       await refresh();
@@ -866,6 +926,23 @@ export const useOps = defineStore("ops", () => {
     }
     notice.value = "已恢复服务端会话历史；旧消息不代表当前业务状态。";
     persist();
+    void refreshChatBusinessState().catch(() => {
+      if (conversationId.value === meta.conversation_id)
+        notice.value = "历史消息已恢复，当前业务状态读取失败，请刷新后再继续。";
+    });
+  }
+  async function refreshChatBusinessState() {
+    const scope = conversationId.value;
+    const owner = user.value?.user_id;
+    const last = [...messages.value].reverse().find((m) => m.role === "assistant" && m.jobId);
+    if (!last?.jobId) return;
+    const latest = await call<Job>("/jobs/" + id(last.jobId));
+    if (scope !== conversationId.value || owner !== user.value?.user_id) return;
+    if (latest.result_kind === "CHAT" && latest.job_status === "SUCCEEDED" && isRunResult(latest.result)) {
+      chatResult.value = latest.result;
+      chatJob.value = latest;
+      if (latest.result.incident_id) await openIncident(latest.result.incident_id, true);
+    }
   }
   async function refreshMapRouting() {
     await guard(async () => {
@@ -892,7 +969,25 @@ export const useOps = defineStore("ops", () => {
     if (chatResult.value?.next_action === "RETRY_SAME_KEY") return recover();
     if (chatResult.value?.next_action === "REFRESH_CONTEXT")
       return guard(refresh);
-    await chat("继续");
+    if (chatResult.value?.next_action === "ANALYZE_IMPACT") {
+      await analyze();
+      if (!error.value) await guard(refreshChatBusinessState);
+      return;
+    }
+    if (chatResult.value?.next_action === "GENERATE_PLANS") {
+      // A button already expresses an explicit authorized business action.
+      // Use current versions and the existing deterministic API, not a vague LLM turn.
+      await guard(refresh);
+      if (error.value) return;
+      if (!analysis.value) {
+        await analyze();
+        if (error.value) return;
+      }
+      await generate();
+      if (!error.value) await guard(refreshChatBusinessState);
+      return;
+    }
+    await chat(continuationMessage(chatResult.value));
   }
   watch(assistantOpen, (open) => {
     if (!open && activeScope === "chat") cancelPolling();
@@ -957,6 +1052,7 @@ export const useOps = defineStore("ops", () => {
     mapRouting,
     demoScenario,
     cancelPolling,
+    onsiteRequest,
     setChatContext,
     newConversation,
     probeRuntime,
@@ -1010,6 +1106,7 @@ export const useOps = defineStore("ops", () => {
     retryPending,
     analyze,
     generate,
+    generateRoadRecovery,
     planAction,
     report,
     chat,

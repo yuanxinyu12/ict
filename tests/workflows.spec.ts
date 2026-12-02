@@ -288,11 +288,11 @@ test("API 契约链路：Bearer、幂等键、202轮询、审批、重复提交�
 
 test("车辆范围切换只显示对应快照，车队规模保持独立", async ({ page }) => {
   await demo(page);
-  await expect(page.locator(".fleet-major")).toContainText("04");
-  await expect(page.locator(".fleet-pair")).toContainText("05");
+  await expect(page.getByTestId("selected-open-orders")).toHaveText("4单");
+  await expect(page.getByTestId("fleet-on-task")).toHaveText("5辆");
   await page.getByLabel("选择配送车辆").selectOption("V02");
-  await expect(page.locator(".fleet-major")).toContainText("02");
-  await expect(page.locator(".fleet-head")).toContainText("V02");
+  await expect(page.getByTestId("selected-open-orders")).toHaveText("2单");
+  await expect(page.getByTestId("selected-vehicle-summary")).toContainText("V02");
   await page
     .getByRole("button", { name: "配送任务与地图", exact: true })
     .click();

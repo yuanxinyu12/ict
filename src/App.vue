@@ -45,7 +45,7 @@ function logout() {
     <header v-if="route.path !== '/login' && ops.user" class="app-header">
       <RouterLink :to="ops.isDriver ? '/driver' : '/overview'" class="brand"
         ><span class="brand-symbol"><i /><i /><i /></span
-        ><span>运筹助手<small>YUNCHOU / MOBILITY</small></span></RouterLink
+        ><span>运筹助手<small>城市配送运营</small></span></RouterLink
       >
       <span v-if="ops.isDriver" class="driver-header-role">司机工作空间</span>
       <nav v-if="!ops.isDriver" class="pill-nav" :class="{ open: menu }">
@@ -72,6 +72,8 @@ function logout() {
           class="icon-button"
           aria-label="打开智能助手"
           title="事件协同"
+          :aria-expanded="ops.assistantOpen"
+          aria-controls="collaboration-workspace"
           @click="ops.assistantOpen = !ops.assistantOpen"
         >
           <MessageSquareText :size="19" /><span

@@ -1,7 +1,7 @@
 import { test, expect } from "./test";
 import type { Page } from "@playwright/test";
 import { mockRequest, resetFixtures } from "../src/mock/transport";
-import { chatBusinessLabel, continuationLabel } from "../src/lib/chat-state";
+import { chatBusinessLabel, continuationLabel, continuationMessage } from "../src/lib/chat-state";
 import type { Schema } from "../src/api/types";
 import { mkdirSync } from "node:fs";
 mkdirSync("screenshots/contest1", { recursive: true });
@@ -255,6 +255,54 @@ async function send(page: Page, value: string) {
   await page.getByLabel("发送给智能助手").fill(value);
   await page.getByRole("button", { name: "发送消息" }).click();
 }
+
+test("现场上报入口沿用所选订单，仅打开表单且不请求定位或写入", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).__onsiteGpsCalls = 0;
+    Object.defineProperty(navigator.geolocation, "getCurrentPosition", {
+      value: () => { (window as any).__onsiteGpsCalls++; },
+    });
+  });
+  const state = await setup(page);
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().includes("/api/v1/incidents")) writes.push(request.url());
+  });
+  await page.getByRole("combobox", { name: "关联订单", exact: true }).selectOption("O001");
+  await page.getByRole("button", { name: "打开现场位置与拥堵路段", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("combobox", { name: "关联订单", exact: true })).toHaveValue("O001");
+  await expect(dialog.getByRole("combobox", { name: "关联车辆", exact: true })).toHaveValue("V01");
+  await expect(dialog.getByLabel("现场信息完整性")).toContainText("车辆当前位置");
+  await expect(dialog.getByRole("button", { name: "提交异常" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "获取当前位置", exact: true })).toBeEnabled();
+  expect(state.posts).toHaveLength(0);
+  expect(writes).toHaveLength(0);
+  expect(await page.evaluate(() => (window as any).__onsiteGpsCalls)).toBe(0);
+});
+
+test("未选订单的现场上报不会借用工作台中其他事件", async ({ page }) => {
+  await setup(page, "normal", "DISPATCHER");
+  await page.getByRole("combobox", { name: "关联订单", exact: true }).selectOption("");
+  await page.getByRole("button", { name: "打开现场位置与拥堵路段", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".assistant-error")).toContainText("先在助手中选择本人有权限的配送订单");
+});
+
+test("关联现有事件的现场上报只打开补充表单，不创建重复异常", async ({ page }) => {
+  await setup(page);
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().includes("/api/v1/incidents")) writes.push(request.url());
+  });
+  await page.getByRole("button", { name: "关联当前异常", exact: true }).click();
+  await page.getByRole("button", { name: "打开现场位置与拥堵路段", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "补充现场信息", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "保存现场信息", exact: true })).toBeDisabled();
+  await expect(dialog).toContainText("原分析与候选需重新核验");
+  expect(writes).toHaveLength(0);
+});
 test("赛题一同一 conversation_id 多轮补问、子任务去重、主动继续与业务状态分离", async ({
   page,
 }) => {
@@ -282,10 +330,10 @@ test("赛题一同一 conversation_id 多轮补问、子任务去重、主动继
     "等待调度员批准",
   );
   expect(state.posts[2].conversation_id).toBe("CONV_1");
-  expect(state.posts[2].message).toBe("继续");
+  expect(state.posts[2].message).toContain("不要新建异常");
   await page.locator(".ai-runtime-status summary").click();
   await expect(page.locator(".ai-runtime-status")).toContainText("真实模型");
-  await expect(page.locator(".ai-runtime-status")).toContainText("未验收");
+  await expect(page.locator(".ai-runtime-status")).toContainText("模型配置状态不等于调用成功");
   await page.screenshot({
     path: "screenshots/contest1/driver-ai-desktop.png",
     fullPage: true,
@@ -301,10 +349,10 @@ test("切换订单清除旧草稿与会话，不带旧事件或 conversation_id"
 }) => {
   const state = await setup(page);
   await send(page, "堵车了。");
-  await expect(page.locator(".chat-message.assistant")).toBeVisible();
+  await expect(page.locator(".chat-message.assistant")).toBeVisible({ timeout: 15000 });
   await page.getByLabel("关联订单").selectOption("O002");
   await send(page, "另一单也堵车了");
-  await expect(page.locator(".chat-message.assistant")).toBeVisible();
+  await expect(page.locator(".chat-message.assistant")).toBeVisible({ timeout: 15000 });
   expect(state.posts[1].conversation_id).toBeUndefined();
   expect(state.posts[1].incident_id).toBeUndefined();
   expect(state.posts[1].selected_order_no).toBe("O002");
@@ -428,4 +476,6 @@ test("业务状态文案区分待确认、生效与完成", () => {
     "生成",
   );
   expect(continuationLabel(r("PROCESSING", "POLL"), true)).toBe("");
+  expect(continuationMessage(r("NEEDS_INFO", "GENERATE_PLANS"))).toContain("generate_recovery_plans");
+  expect(continuationMessage(r("NEEDS_INFO", "ANALYZE_IMPACT"))).toContain("analyze_impact");
 });

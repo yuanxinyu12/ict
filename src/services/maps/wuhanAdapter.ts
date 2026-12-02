@@ -124,7 +124,7 @@ export function adaptWuhanMap(input: {
     const relevant = stops
       .filter((s) => s.vehicle_id === r.vehicle_id)
       .map((s) => s.node_id);
-    const ordered = r.node_sequence.filter((n) => n !== warehouse);
+    const ordered = r.node_sequence.slice(1);
     if (
       relevant.length &&
       JSON.stringify(relevant) !== JSON.stringify(ordered)
@@ -133,9 +133,18 @@ export function adaptWuhanMap(input: {
       return;
     }
     if (!r.geometry) return;
+    const geometryNodes = r.node_sequence.filter((n, i, sequence) => {
+      if (!i) return true;
+      const current = points.get(n)!;
+      const previous = points.get(sequence[i - 1]!)!;
+      return (
+        current.longitude !== previous.longitude ||
+        current.latitude !== previous.latitude
+      );
+    });
     if (
       r.geometry.type !== "LineString" ||
-      r.geometry.coordinates.length !== r.node_sequence.length ||
+      r.geometry.coordinates.length !== geometryNodes.length ||
       !r.geometry.coordinates.every(validCoordinate)
     ) {
       model.issues.push("模拟连线几何无效");
@@ -143,7 +152,7 @@ export function adaptWuhanMap(input: {
     }
     if (
       r.geometry.coordinates.some((c, i) => {
-        const p = points.get(r.node_sequence[i]!)!;
+        const p = points.get(geometryNodes[i]!)!;
         return c[0] !== p.longitude || c[1] !== p.latitude;
       })
     ) {
@@ -153,6 +162,7 @@ export function adaptWuhanMap(input: {
     model.layers.push({
       role,
       geometryKind: "SCHEMATIC",
+      snapSchematicRoute: true,
       vehicleId: r.vehicle_id,
       coordinates: r.geometry.coordinates as [number, number][],
       distanceM: r.distance_m,

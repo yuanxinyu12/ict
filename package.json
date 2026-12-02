@@ -8,7 +8,7 @@
     "build": "vue-tsc --noEmit && vite build",
     "typecheck": "vue-tsc --noEmit",
     "test": "playwright test",
-    "generate:api": "openapi-typescript reference/backend-20261104/openapi.json -o src/api/schema.d.ts",
+    "generate:api": "openapi-typescript ../backend/openapi.json -o src/api/schema.d.ts",
     "format": "prettier --write src tests vite.config.ts playwright.config.ts"
   },
   "dependencies": {

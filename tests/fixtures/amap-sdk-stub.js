@@ -12,6 +12,11 @@ class MapStub {
   constructor(host) {
     this.host = host;
     this.events = {};
+    host.addEventListener("test-map-pick", ({ detail }) => {
+      this.events.click?.({
+        lnglat: { getLng: () => detail[0], getLat: () => detail[1] },
+      });
+    });
     window.__amapTest.created++;
     host.dataset.testDouble = "true";
   }
@@ -42,6 +47,12 @@ class MapStub {
   resize() {
     window.__amapTest.resized++;
   }
+  getContainer() {
+    return this.host;
+  }
+  lngLatToContainer([lng, lat]) {
+    return { x: 20 + (lng - 120) * 1000, y: 20 + (lat - 30) * 1000 };
+  }
 }
 class OverlayStub {
   constructor(options) {
@@ -55,6 +66,12 @@ class OverlayStub {
   }
   on(name, cb) {
     this.events[name] = cb;
+  }
+  setOptions(options) {
+    Object.assign(this.options, options);
+  }
+  setPath(path) {
+    this.options.path = path;
   }
   setMap(map) {
     if (!this.node) return;
